@@ -1,7 +1,55 @@
 /* Sunrise School System — I-14, Islamabad
-   Standalone static app. Data is only saved in the browser localStorage (key: sss-db-v1).
-   No backend / Supabase. Seed data: Session 2026-2027, Mid Term Exam 2026. */
+   Stage 2: data lives in Supabase (project sunrise-school-system) and is
+   synced on every change. localStorage (key: sss-db-v1) is only a read cache.
+   Sign-in as the principal (Supabase Auth) is required — anon has no access
+   to students/teachers/attendance/fees/results. Seed data: Session 2026-2027,
+   Mid Term Exam 2026. */
 'use strict';
+
+/* ================= SUPABASE (Stage 2) ================= */
+// Publishable anon key + project URL: safe to ship in client code — RLS
+// decides what anon/authenticated users can see. NEVER put the
+// service_role key here.
+const SUPABASE_URL = 'https://kzsbqbwazizzsqyewqvq.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt6c2JxYndheml6enNxeWV3cXZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzA2MDUsImV4cCI6MjExMTk0NjYwNX0.x6HuwpAAQfuyu-Xb3JPpCUrul2zs4hxZYmko4lRJtco';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let authed = false; // true once a Supabase Auth session exists
+
+// --- snake_case (Supabase) <-> camelCase (app) mapping ---
+const mapStudent = r => ({ id:r.id, name:r.name, fatherName:r.father_name, gender:r.gender, className:r.class_name, rollNo:r.roll_no, phone:r.phone, parentEmail:r.parent_email || '', address:r.address, admissionDate:r.admission_date, status:r.status });
+const unmapStudent = s => ({ id:s.id, name:s.name, father_name:s.fatherName, gender:s.gender, class_name:s.className, roll_no:s.rollNo, phone:s.phone, parent_email:s.parentEmail || null, address:s.address, admission_date:s.admissionDate, status:s.status });
+const mapTeacher = r => ({ id:r.id, name:r.name, subject:r.subject, classAssigned:r.class_assigned, phone:r.phone, email:r.email, qualification:r.qualification, salary:Number(r.salary), joiningDate:r.joining_date, status:r.status });
+const mapFee = r => ({ id:r.id, studentId:r.student_id, month:r.month, fee:Number(r.fee), paid:Number(r.paid), receipt:r.receipt, method:r.method, paidOn:r.paid_on, txnRef:r.txn_ref || '' });
+const unmapFee = f => ({ id:f.id, student_id:f.studentId, month:f.month, fee:f.fee, paid:f.paid, receipt:f.receipt, method:f.method, paid_on:f.paidOn, txn_ref:f.txnRef || '' });
+const mapResult = r => ({ id:r.id, studentId:r.student_id, term:r.term, subjects:r.subjects || {} });
+const unmapResult = r => ({ id:r.id, student_id:r.studentId, term:r.term, subjects:r.subjects });
+const mapAdmission = r => ({ id:r.id, appNo:r.app_no, studentName:r.student_name, fatherName:r.father_name, gender:r.gender, classApplied:r.class_applied, phone:r.phone, parentEmail:r.parent_email || '', prevSchool:r.prev_school || '', address:r.address || '', status:r.status, date:r.applied_date, decisionNote:r.decision_note || '' });
+const unmapAdmission = a => ({ id:a.id, app_no:a.appNo, student_name:a.studentName, father_name:a.fatherName, gender:a.gender, class_applied:a.classApplied, phone:a.phone, parent_email:a.parentEmail || null, prev_school:a.prevSchool || null, address:a.address || null, status:a.status, applied_date:a.date, decision_note:a.decisionNote || null });
+const mapNotice = r => ({ id:r.id, title:r.title, body:r.body, audience:r.audience, date:r.notice_date });
+const unmapNotice = n => ({ id:n.id, title:n.title, body:n.body, audience:n.audience, notice_date:n.date });
+const CERT_TYPE_LABEL = { result_card:'Result Card', character_certificate:'Character Certificate', leaving_certificate:'Leaving Certificate' };
+const mapCertReq = r => ({ id:r.id, studentId:r.student_id, studentName:r.student_name, rollNo:r.roll_no || '', requestType:r.request_type, parentName:r.parent_name || '', parentPhone:r.parent_phone || '', parentEmail:r.parent_email || '', status:r.status, requestedAt:r.requested_at, decidedAt:r.decided_at, decisionNote:r.decision_note || '', documentUrl:r.document_url });
+
+async function sbAll(table){
+  const { data, error } = await sb.from(table).select('*');
+  if (error) throw new Error(table + ': ' + error.message);
+  return data || [];
+}
+async function sbInsert(table, row){
+  const { error } = await sb.from(table).insert(row);
+  if (error) { toast('Sync failed (' + table + '): ' + error.message, true); return false; }
+  return true;
+}
+async function sbUpdate(table, row, match){
+  const { error } = await sb.from(table).update(row).match(match);
+  if (error) { toast('Sync failed (' + table + '): ' + error.message, true); return false; }
+  return true;
+}
+async function sbUpsert(table, rows, onConflict){
+  const { error } = await sb.from(table).upsert(rows, { onConflict: onConflict });
+  if (error) { toast('Sync failed (' + table + '): ' + error.message, true); return false; }
+  return true;
+}
 
 /* ================= SEED DATA ================= */
 const CLASSES = ['Nursery','KG','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6','Class 7','Class 8','Class 9','Class 10'];
@@ -164,23 +212,57 @@ function buildSeed(){
     results: seedResults(),
     admissions: seedAdmissions(),
     notices: seedNotices(),
-    attendance: seedAttendance()
+    attendance: seedAttendance(),
+    certRequests: []
   };
 }
 
-/* ================= DB (localStorage) ================= */
+/* ================= DB (Supabase — source of truth) ================= */
+// localStorage (key: sss-db-v1) is only a READ CACHE now. Every mutation
+// writes to Supabase first / immediately, then updates the in-memory mirror
+// and the cache. If Supabase is unreachable, the app falls back to the cache.
 const DB_KEY = 'sss-db-v1';
 let DB = null;
-function loadDB(){
+async function loadDB(){
   try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) { DB = JSON.parse(raw); return; }
-  } catch(e) { /* if corrupt, seed again */ }
-  DB = buildSeed();
-  saveDB();
+    const [settings, students, teachers, fees, results, admissions, certreqs, notices, attRows] = await Promise.all([
+      sbAll('school_settings'), sbAll('students'), sbAll('teachers'), sbAll('fees'),
+      sbAll('results'), sbAll('admissions'), sbAll('certificate_requests'),
+      sbAll('notices'), sbAll('attendance')
+    ]);
+    if (!students.length) throw new Error('students table is empty — seed missing');
+    const s0 = settings.find(r => r.id === 1) || settings[0] || {};
+    const attendance = {};
+    attRows.forEach(r => { (attendance[r.att_date] = attendance[r.att_date] || {})[r.student_id] = r.status; });
+    DB = {
+      school: { name:s0.name || 'Sunrise School System', address:s0.address || 'I-14, Islamabad', principal:s0.principal_name || 'Nouman Asif', session:s0.session || '2026-2027', term:s0.term || 'Mid Term Exam 2026' },
+      students: students.map(mapStudent).sort((a,b) => String(a.id).localeCompare(String(b.id))),
+      teachers: teachers.map(mapTeacher).sort((a,b) => String(a.id).localeCompare(String(b.id))),
+      fees: fees.map(mapFee),
+      results: results.map(mapResult),
+      admissions: admissions.map(mapAdmission),
+      certRequests: certreqs.map(mapCertReq),
+      notices: notices.map(mapNotice).sort((a,b) => String(b.date || '').localeCompare(String(a.date || ''))),
+      attendance: attendance
+    };
+    saveDB();
+    return true;
+  } catch(e) {
+    // Fall back to the local cache so the app still opens offline.
+    try {
+      const raw = localStorage.getItem(DB_KEY);
+      if (raw) { DB = JSON.parse(raw); if (!DB.certRequests) DB.certRequests = []; toast('Offline — showing cached data', true); return false; }
+    } catch(_e) { /* corrupt cache */ }
+    DB = buildSeed();
+    saveDB();
+    toast('Could not reach Supabase — showing demo data', true);
+    return false;
+  }
 }
 function saveDB(){ try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch(e){ toast('Storage full — could not save', true); } }
-function resetDB(){ DB = buildSeed(); saveDB(); render(); toast('Demo data has been reset'); }
+// "Reset demo data" now just re-downloads the live data from Supabase,
+// discarding any unsynced local edits.
+async function resetDB(){ localStorage.removeItem(DB_KEY); await loadDB(); render(); toast('Data reloaded from Supabase'); }
 
 /* ================= HELPERS ================= */
 const $ = sel => document.querySelector(sel);
@@ -203,12 +285,64 @@ function toast(msg, isErr){
   clearTimeout(toastTimer); toastTimer = setTimeout(()=> t.classList.remove('show'), 3200);
 }
 
+/* ================= SIGN-IN ================= */
+function vLogin(){
+  return `
+  <div class="glass card-pad" style="max-width:430px; margin:48px auto 0; text-align:center">
+    <div style="font-size:44px">☀️</div>
+    <h2 style="margin:8px 0 4px">Sunrise School System</h2>
+    <p style="color:var(--muted); margin:0 0 18px">I-14, Islamabad • Principal sign-in required.<br/>School data is stored securely in Supabase.</p>
+    <form id="loginForm" style="text-align:left">
+      <label class="field">Email<input type="email" name="email" required placeholder="nodrits@gmail.com" autocomplete="username" /></label>
+      <label class="field">Password<input type="password" name="password" required placeholder="Your principal password" autocomplete="current-password" /></label>
+      <div id="loginErr" style="color:var(--red-fg); font-size:13px; min-height:18px; margin:4px 0 8px"></div>
+      <button class="btn btn-gold btn-block" type="submit">Sign In</button>
+    </form>
+    <p style="color:var(--muted); font-size:12.5px; margin-top:14px">Only the principal can sign in. Your session stays saved on this device until you sign out.</p>
+  </div>`;
+}
+function showLogin(){
+  view = 'login';
+  renderNav();
+  const v = $('#view');
+  if (v) v.innerHTML = vLogin();
+  const f = $('#loginForm');
+  if (f) f.addEventListener('submit', doLogin);
+}
+async function doLogin(e){
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const email = String(fd.get('email') || '').trim();
+  const password = String(fd.get('password') || '');
+  const errEl = $('#loginErr');
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
+  const { error } = await sb.auth.signInWithPassword({ email: email, password: password });
+  if (error) {
+    if (errEl) errEl.textContent = 'Sign-in failed: ' + error.message;
+    if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
+    return;
+  }
+  authed = true;
+  await loadDB();
+  view = 'dashboard'; // showLogin() left view='login'; render() would fall through to More
+  render();
+  toast('Signed in — data loaded from Supabase');
+}
+async function signOut(){
+  await sb.auth.signOut();
+  authed = false;
+  DB = null;
+  try { localStorage.removeItem(DB_KEY); } catch(e){}
+  location.reload();
+}
+
 /* ================= STATE / NAV ================= */
 let view = 'dashboard';
 let mode = localStorage.getItem('sss-mode') || 'Principal';
 let studentDetailId = null;
 let certStudentId = null;
-const F = { q:'', attClass:'All', attDate:todayISO(), feeMonth:'2026-12', feeQ:'', resClass:'Class 1', resRoll:'', webClass:'Class 1', webRoll:'', webTab:'home', admStatus:'All' };
+const F = { q:'', attClass:'All', attDate:todayISO(), feeMonth:'2026-12', feeQ:'', resClass:'Class 1', resRoll:'', webClass:'Class 1', webRoll:'', webTab:'home', admStatus:'All', certStatus:'All' };
 
 const NAV = [
   { id:'dashboard', label:'Dashboard', icon:'🏠' },
@@ -217,6 +351,7 @@ const NAV = [
   { id:'fees', label:'Fees', icon:'💰' },
   { id:'results', label:'Results', icon:'📊' },
   { id:'admissions', label:'Admissions', icon:'📝' },
+  { id:'certreq', label:'Cert Requests', icon:'📄' },
   { id:'notices', label:'Notices', icon:'📢' },
   { id:'teachers', label:'Teachers', icon:'👩‍🏫' },
   { id:'certificates', label:'Certificates', icon:'🏅' },
@@ -225,7 +360,7 @@ const NAV = [
 ];
 const TABS = ['dashboard','students','attendance','fees','more'];
 
-function go(v){ view = v; studentDetailId = null; render(); window.scrollTo({ top:0 }); }
+function go(v){ if (!authed) { showLogin(); return; } view = v; studentDetailId = null; render(); window.scrollTo({ top:0 }); }
 function renderNav(){
   $('#sidebar').innerHTML = '<div class="side-label">Sunrise School System</div>' + NAV.map(n =>
     '<button class="' + (view === n.id ? 'on' : '') + '" data-nav="' + n.id + '"><span class="tic">' + n.icon + '</span>' + n.label + '</button>').join('');
@@ -236,6 +371,7 @@ function renderNav(){
 }
 
 function render(){
+  if (!authed || !DB) { showLogin(); return; }
   renderNav();
   const v = $('#view');
   if (view === 'dashboard') v.innerHTML = vDashboard();
@@ -244,10 +380,12 @@ function render(){
   else if (view === 'fees') v.innerHTML = vFees();
   else if (view === 'results') v.innerHTML = vResults();
   else if (view === 'admissions') v.innerHTML = vAdmissions();
+  else if (view === 'certreq') v.innerHTML = vCertRequests();
   else if (view === 'notices') v.innerHTML = vNotices();
   else if (view === 'teachers') v.innerHTML = vTeachers();
   else if (view === 'certificates') v.innerHTML = vCertificates();
   else if (view === 'website') v.innerHTML = vWebsite();
+  else if (view === 'login') { showLogin(); return; }
   else v.innerHTML = vMore();
   bindView();
 }
@@ -381,18 +519,27 @@ function openStudentForm(editId){
       <label class="field">Address<textarea name="address" placeholder="Home address">${esc(s ? s.address : '')}</textarea></label>
       <button class="btn btn-gold btn-block" type="submit">${s ? 'Save' : 'Enrol'}</button>
     </form>`);
-  $('#studentForm').addEventListener('submit', e => {
+  $('#studentForm').addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const data = { name:fd.get('name').trim(), fatherName:fd.get('fatherName').trim(), gender:fd.get('gender'), className:fd.get('className'), rollNo:fd.get('rollNo').trim(), phone:fd.get('phone').trim(), address:fd.get('address').trim(), admissionDate:fd.get('admissionDate') || todayISO(), status:'Active' };
     if (!data.name || !data.fatherName || !data.rollNo || !data.phone) { toast('Please fill in all required fields', true); return; }
-    if (s) { Object.assign(s, data); toast('Student updated'); }
+    if (s) {
+      Object.assign(s, data);
+      await sbUpdate('students', unmapStudent(s), { id: s.id });
+      toast('Student updated');
+    }
     else {
       const id = 'S' + String(DB.students.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4);
-      DB.students.push({ id:id, ...data });
-      DB.fees.push({ id:'F' + id, studentId:id, month:'2026-12', fee:FEE_BY_CLASS[data.className], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' });
-      DB.attendance['2026-12-04'] = DB.attendance['2026-12-04'] || {};
-      toast('New student enrolled');
+      const ns = { id:id, ...data };
+      const nf = { id:'F' + id, studentId:id, month:'2026-12', fee:FEE_BY_CLASS[data.className], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' };
+      if (await sbInsert('students', unmapStudent(ns))) {
+        await sbInsert('fees', unmapFee(nf));
+        DB.students.push(ns);
+        DB.fees.push(nf);
+        DB.attendance['2026-12-04'] = DB.attendance['2026-12-04'] || {};
+        toast('New student enrolled');
+      } else { return; }
     }
     saveDB(); closeSheet(); render();
   });
@@ -423,6 +570,16 @@ function vAttendance(){
       <button class="btn btn-ghost btn-sm" id="markAllA">Mark All Absent</button>
     </div>
   </div>
+  <div class="glass card-pad" style="margin-top:14px">
+    <div class="sec-head" style="margin:0 0 8px"><h2 style="font-size:17px">Attendance Overview — by Class</h2><span class="sub">${fmtDate(date)}</span></div>
+    <div style="overflow-x:auto"><table class="tbl">
+      <tr><th>Class</th><th>Present</th><th>Absent</th><th>Leave</th><th>Total</th></tr>
+      ${CLASSES.map(c => { const ss = DB.students.filter(x => x.className === c); let cp=0, ca=0, cl=0;
+        ss.forEach(x => { const st = day[x.id] || 'P'; if (st==='P') cp++; else if (st==='A') ca++; else cl++; });
+        return `<tr><td>${esc(c)}</td><td style="color:var(--green)">✅ ${cp}</td><td style="color:var(--red)">❌ ${ca}</td><td style="color:var(--amber)">🟡 ${cl}</td><td>${ss.length}</td></tr>`; }).join('')}
+      <tr><td><b>Total</b></td><td><b style="color:var(--green)">✅ ${p}</b></td><td><b style="color:var(--red)">❌ ${a}</b></td><td><b style="color:var(--amber)">🟡 ${l}</b></td><td><b>${list.length}</b></td></tr>
+    </table></div>
+  </div>
   <div class="glass" style="margin-top:14px">
     ${list.map(s => { const st = day[s.id] || 'P';
       return `<div class="att-row">
@@ -440,11 +597,12 @@ function vAttendance(){
     <a class="btn btn-emerald btn-block" href="${waLink(absent[0].phone, 'Hello, this is to inform you from Sunrise School System that your child ' + absent[0].name + ' did not come to school today. Please contact us.')}" target="_blank" rel="noopener">📩 Send an alert to the first absent student's parent</a></div>` : ''}`;
 }
 
-function setAtt(id, st){
+async function setAtt(id, st){
   const date = F.attDate;
   DB.attendance[date] = DB.attendance[date] || {};
   DB.attendance[date][id] = st;
   saveDB(); render();
+  await sbUpsert('attendance', [{ student_id:id, att_date:date, status:st }], 'student_id,att_date');
 }
 
 /* ================= FEES ================= */
@@ -495,7 +653,7 @@ function openPaymentForm(feeId){
       <label class="field">Date<input type="date" name="paidOn" value="${todayISO()}" /></label>
       <button class="btn btn-gold btn-block" type="submit">Save Payment</button>
     </form>`);
-  $('#payForm').addEventListener('submit', e => {
+  $('#payForm').addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const amt = Number(fd.get('amount'));
@@ -505,6 +663,7 @@ function openPaymentForm(feeId){
       f.receipt = 'REC-' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(5,'0');
     }
     f.paid += amt; f.method = fd.get('method'); f.txnRef = fd.get('txnRef').trim(); f.paidOn = fd.get('paidOn') || todayISO();
+    await sbUpdate('fees', unmapFee(f), { id: f.id });
     saveDB(); closeSheet(); render();
     toast('Payment saved — Receipt ' + f.receipt);
   });
@@ -548,13 +707,13 @@ function openMarksForm(studentId){
     <form id="marksForm"><div class="marks-grid">
       ${subs.map(sub => `<label class="field">${esc(sub)}<input type="number" name="${esc(sub)}" min="0" max="100" required value="${existing ? (existing.subjects[sub] ?? '') : ''}" placeholder="0–100" /></label>`).join('')}
     </div><button class="btn btn-gold btn-block" type="submit">Save Result</button></form>`);
-  $('#marksForm').addEventListener('submit', e => {
+  $('#marksForm').addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const subjects = {};
     for (const sub of subs) { const v = Number(fd.get(sub)); if (isNaN(v) || v < 0 || v > 100) { toast(sub + ' marks must be between 0 and 100', true); return; } subjects[sub] = v; }
-    if (existing) existing.subjects = subjects;
-    else DB.results.push({ id:'R' + String(DB.results.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4), studentId:studentId, term:DB.school.term, subjects:subjects });
+    if (existing) { existing.subjects = subjects; await sbUpsert('results', [unmapResult(existing)], 'student_id,term'); }
+    else { const nr = { id:'R' + String(DB.results.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4), studentId:studentId, term:DB.school.term, subjects:subjects }; if (await sbInsert('results', unmapResult(nr))) DB.results.push(nr); else return; }
     saveDB(); closeSheet(); render();
     const t = resultTotals({ subjects:subjects });
     toast('Result saved — ' + t.pct.toFixed(1) + '% • Grade ' + t.grade);
@@ -592,7 +751,9 @@ function checkResult(cls, roll){
 
 /* ================= ADMISSIONS ================= */
 function vAdmissions(){
-  const list = DB.admissions.filter(a => F.admStatus === 'All' || a.status === F.admStatus);
+  const admOrder = { Pending:0, Approved:1, Enrolled:2, Rejected:3 };
+  const list = DB.admissions.filter(a => F.admStatus === 'All' || a.status === F.admStatus)
+    .slice().sort((a,b) => (admOrder[a.status] - admOrder[b.status]) || String(b.date || '').localeCompare(String(a.date || '')));
   return `
   <div class="sec-head" style="margin-top:0"><h2>Admissions — Applications (${DB.admissions.length})</h2><span class="sub">Session 2026–2027</span></div>
   <div class="glass card-pad">
@@ -604,6 +765,7 @@ function vAdmissions(){
         <label class="field">Gender<select name="gender"><option>Male</option><option>Female</option></select></label>
         <label class="field">Class (applying for)<select name="classApplied">${CLASSES.map(c => `<option>${c}</option>`).join('')}</select></label>
         <label class="field">Father's phone<input type="tel" name="phone" required placeholder="03xx-xxxxxxx" /></label>
+        <label class="field">Parent email<input type="email" name="parentEmail" placeholder="parent@email.com" /></label>
         <label class="field">Previous school<input type="text" name="prevSchool" placeholder="If any" /></label>
       </div>
       <label class="field">Address<textarea name="address" placeholder="Home address"></textarea></label>
@@ -617,7 +779,7 @@ function vAdmissions(){
     ${list.map(a => { const pill = a.status === 'Approved' || a.status === 'Enrolled' ? 'green' : a.status === 'Pending' ? 'amber' : 'red';
       return `<div class="row-item" style="flex-wrap:wrap">
         <div class="avatar" style="background:#7a5a1f">📝</div>
-        <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Father: ${esc(a.fatherName)} • ${esc(a.phone)} • ${fmtDate(a.date)}</div></div>
+        <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Father: ${esc(a.fatherName)} • ${esc(a.phone)}${a.parentEmail ? ' • ' + esc(a.parentEmail) : ''} • ${fmtDate(a.date)}</div></div>
         <span class="pill ${pill}">${esc(a.status)}</span>
         <div style="display:flex; gap:8px; width:100%; margin-top:8px">
           <button class="btn btn-ghost btn-sm" style="flex:1" data-open-admission="${a.id}">Details</button>
@@ -637,26 +799,122 @@ function openAdmissionDetail(id){
     <div class="kv"><span class="k">Gender</span><span class="v">${esc(a.gender)}</span></div>
     <div class="kv"><span class="k">Class</span><span class="v">${esc(a.classApplied)}</span></div>
     <div class="kv"><span class="k">Phone</span><span class="v">${esc(a.phone)}</span></div>
+    <div class="kv"><span class="k">Parent email</span><span class="v">${esc(a.parentEmail || '—')}</span></div>
     <div class="kv"><span class="k">Previous school</span><span class="v">${esc(a.prevSchool)}</span></div>
     <div class="kv"><span class="k">Address</span><span class="v">${esc(a.address)}</span></div>
     <div class="kv"><span class="k">Status</span><span class="v">${esc(a.status)}</span></div>
     <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap">
       ${a.status === 'Pending' || a.status === 'Approved' ? `<button class="btn btn-emerald" data-approve-adm="${a.id}">✅ Approve — Enrol as Student</button>` : ''}
       <a class="btn btn-ghost" href="${waLink(a.phone, 'Hello, this is to inform you from Sunrise School System, I-14 Islamabad that the admission application ' + a.appNo + ' for ' + a.studentName + ' is: ' + a.status + '. Thank you.')}" target="_blank" rel="noopener">💬 WhatsApp</a>
+      ${a.parentEmail ? `<a class="btn btn-ghost" href="mailto:${encodeURIComponent(a.parentEmail)}?subject=${encodeURIComponent('Admission ' + a.appNo + ' — ' + a.studentName)}&body=${encodeURIComponent('Hello,\n\nThis is to inform you from Sunrise School System, I-14 Islamabad that the admission application ' + a.appNo + ' for ' + a.studentName + ' is: ' + a.status + '.\n\nThank you.')}">✉️ Email</a>` : ''}
     </div>`);
 }
 
-function approveAdmission(id){
+async function approveAdmission(id){
   const a = DB.admissions.find(x => x.id === id);
   if (!a) return;
-  a.status = 'Enrolled';
   const sameClass = DB.students.filter(s => s.className === a.classApplied);
   const nextRoll = String(sameClass.length + 1).padStart(2,'0');
   const nid = 'S' + String(DB.students.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4);
-  DB.students.push({ id:nid, name:a.studentName, fatherName:a.fatherName, gender:a.gender, className:a.classApplied, rollNo:nextRoll, phone:a.phone, address:a.address, admissionDate:todayISO(), status:'Active' });
-  DB.fees.push({ id:'F' + nid, studentId:nid, month:'2026-12', fee:FEE_BY_CLASS[a.classApplied], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' });
+  const ns = { id:nid, name:a.studentName, fatherName:a.fatherName, gender:a.gender, className:a.classApplied, rollNo:nextRoll, phone:a.phone, parentEmail:a.parentEmail || '', address:a.address, admissionDate:todayISO(), status:'Active' };
+  const nf = { id:'F' + nid, studentId:nid, month:'2026-12', fee:FEE_BY_CLASS[a.classApplied], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' };
+  if (!await sbInsert('students', unmapStudent(ns))) return;
+  await sbInsert('fees', unmapFee(nf));
+  a.status = 'Enrolled';
+  await sbUpdate('admissions', { status:'Enrolled', decided_at:new Date().toISOString() }, { id: a.id });
+  DB.students.push(ns);
+  DB.fees.push(nf);
   saveDB(); closeSheet(); render();
   toast(a.studentName + ' enrolled — ' + a.classApplied + ', Roll ' + nextRoll);
+}
+// Decline asks for a reason and saves it as decision_note.
+function openRejectAdmission(id){
+  const a = DB.admissions.find(x => x.id === id);
+  if (!a) return;
+  openSheet('Decline Application ' + a.appNo,
+    `<p class="sub">${esc(a.studentName)} • ${esc(a.classApplied)} • Father: ${esc(a.fatherName)}</p>
+    <form id="rejectAdmForm">
+      <label class="field">Reason for declining (saved with the application)<textarea name="reason" required placeholder="E.g. Class is full for this session"></textarea></label>
+      <button class="btn btn-gold btn-block" type="submit">Decline Application</button>
+    </form>`);
+  $('#rejectAdmForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const reason = new FormData(e.target).get('reason').trim();
+    if (!reason) { toast('Please write a reason', true); return; }
+    a.status = 'Rejected'; a.decisionNote = reason;
+    await sbUpdate('admissions', { status:'Rejected', decision_note:reason, decided_at:new Date().toISOString() }, { id: a.id });
+    saveDB(); closeSheet(); render(); toast('Application rejected');
+  });
+}
+
+/* ================= CERTIFICATE REQUESTS (Stage 2 inbox) ================= */
+function vCertRequests(){
+  const order = { pending:0, approved:1, rejected:2, delivered:3 };
+  const list = (DB.certRequests || []).filter(c => F.certStatus === 'All' || c.status === F.certStatus)
+    .slice().sort((a,b) => (order[a.status] - order[b.status]) || String(b.requestedAt || '').localeCompare(String(a.requestedAt || '')));
+  return `
+  <div class="sec-head" style="margin-top:0"><h2>Certificate Requests (${(DB.certRequests || []).length})</h2><span class="sub">Parent requests — Pending first</span></div>
+  <div class="sec-head"><h2>Requests</h2>
+    <select id="certStatus" style="max-width:170px"><option value="All">All</option>${['pending','approved','rejected','delivered'].map(x => `<option value="${x}" ${F.certStatus===x ? 'selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select>
+  </div>
+  <div class="glass">
+    ${list.map(c => { const pill = c.status === 'approved' || c.status === 'delivered' ? 'green' : c.status === 'pending' ? 'amber' : 'red';
+      return `<div class="row-item" style="flex-wrap:wrap">
+        <div class="avatar" style="background:#1d7a52">📄</div>
+        <div class="grow"><div class="nm">${esc(c.studentName)} — ${esc(CERT_TYPE_LABEL[c.requestType] || c.requestType)}</div><div class="meta">Roll ${esc(c.rollNo || '—')} • Parent: ${esc(c.parentName || '—')} • ${esc(c.parentPhone || '')}${c.parentEmail ? ' • ' + esc(c.parentEmail) : ''} • ${fmtDate((c.requestedAt || '').slice(0,10))}</div>${c.decisionNote ? `<div class="meta">Note: ${esc(c.decisionNote)}</div>` : ''}</div>
+        <span class="pill ${pill}">${esc(c.status)}</span>
+        <div style="display:flex; gap:8px; width:100%; margin-top:8px">
+          <button class="btn btn-ghost btn-sm" style="flex:1" data-open-certreq="${c.id}">Details</button>
+          ${c.status === 'pending' ? `<button class="btn btn-emerald btn-sm" style="flex:1" data-approve-cert="${c.id}">✅ Approve</button>` : ''}
+          ${c.status === 'pending' ? `<button class="btn btn-ghost btn-sm" style="flex:1" data-reject-cert="${c.id}">❌ Decline</button>` : ''}
+        </div>
+      </div>`; }).join('') || '<div class="empty">No certificate requests yet</div>'}
+  </div>
+  <p style="color:var(--muted); font-size:13px; margin-top:12px">Approving records the decision here. The PDF itself is generated in Stage 5 — document links will appear then.</p>`;
+}
+function openCertReqDetail(id){
+  const c = (DB.certRequests || []).find(x => x.id === id);
+  if (!c) return;
+  openSheet('Certificate Request — ' + (CERT_TYPE_LABEL[c.requestType] || c.requestType),
+    `<div class="kv"><span class="k">Student</span><span class="v">${esc(c.studentName)}</span></div>
+    <div class="kv"><span class="k">Roll No</span><span class="v">${esc(c.rollNo || '—')}</span></div>
+    <div class="kv"><span class="k">Request</span><span class="v">${esc(CERT_TYPE_LABEL[c.requestType] || c.requestType)}</span></div>
+    <div class="kv"><span class="k">Parent</span><span class="v">${esc(c.parentName || '—')}</span></div>
+    <div class="kv"><span class="k">Parent phone</span><span class="v">${esc(c.parentPhone || '—')}</span></div>
+    <div class="kv"><span class="k">Parent email</span><span class="v">${esc(c.parentEmail || '—')}</span></div>
+    <div class="kv"><span class="k">Requested</span><span class="v">${fmtDate((c.requestedAt || '').slice(0,10))}</span></div>
+    <div class="kv"><span class="k">Status</span><span class="v">${esc(c.status)}</span></div>
+    ${c.decisionNote ? `<div class="kv"><span class="k">Decision note</span><span class="v">${esc(c.decisionNote)}</span></div>` : ''}
+    <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap">
+      ${c.status === 'pending' ? `<button class="btn btn-emerald" data-approve-cert="${c.id}">✅ Approve</button>` : ''}
+      ${c.parentPhone ? `<a class="btn btn-ghost" href="${waLink(c.parentPhone, 'Hello, this is to inform you from Sunrise School System, I-14 Islamabad that the certificate request for ' + c.studentName + ' (' + (CERT_TYPE_LABEL[c.requestType] || c.requestType) + ') is: ' + c.status + '. Thank you.')}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+      ${c.parentEmail ? `<a class="btn btn-ghost" href="mailto:${encodeURIComponent(c.parentEmail)}?subject=${encodeURIComponent('Certificate request — ' + c.studentName)}&body=${encodeURIComponent('Hello,\n\nThis is to inform you from Sunrise School System, I-14 Islamabad that the certificate request for ' + c.studentName + ' (' + (CERT_TYPE_LABEL[c.requestType] || c.requestType) + ') is: ' + c.status + '.\n\nThank you.')}">✉️ Email</a>` : ''}
+    </div>`);
+}
+async function approveCertReq(id, note){
+  const c = (DB.certRequests || []).find(x => x.id === id);
+  if (!c) return;
+  c.status = 'approved'; if (note) c.decisionNote = note;
+  await sbUpdate('certificate_requests', { status:'approved', decided_at:new Date().toISOString(), decision_note:note || null }, { id: c.id });
+  saveDB(); closeSheet(); render(); toast('Certificate request approved');
+}
+function openRejectCertReq(id){
+  const c = (DB.certRequests || []).find(x => x.id === id);
+  if (!c) return;
+  openSheet('Decline Certificate Request',
+    `<p class="sub">${esc(c.studentName)} • ${esc(CERT_TYPE_LABEL[c.requestType] || c.requestType)}</p>
+    <form id="rejectCertForm">
+      <label class="field">Reason for declining (saved with the request)<textarea name="reason" required placeholder="E.g. Fee dues are pending"></textarea></label>
+      <button class="btn btn-gold btn-block" type="submit">Decline Request</button>
+    </form>`);
+  $('#rejectCertForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const reason = new FormData(e.target).get('reason').trim();
+    if (!reason) { toast('Please write a reason', true); return; }
+    c.status = 'rejected'; c.decisionNote = reason;
+    await sbUpdate('certificate_requests', { status:'rejected', decision_note:reason, decided_at:new Date().toISOString() }, { id: c.id });
+    saveDB(); closeSheet(); render(); toast('Certificate request declined');
+  });
 }
 
 /* ================= NOTICES ================= */
@@ -799,13 +1057,15 @@ function vMore(){
     <div class="kv"><span class="k">Session</span><span class="v">${esc(DB.school.session)}</span></div>
     <div class="kv"><span class="k">Term</span><span class="v">${esc(DB.school.term)}</span></div>
     <div class="kv"><span class="k">Mode</span><span class="v">${esc(mode)}</span></div>
-    <div class="kv"><span class="k">Data</span><span class="v">Saved in this browser (localStorage)</span></div>
+    <div class="kv"><span class="k">Data</span><span class="v">Supabase (synced) — this browser keeps a read-only cache</span></div>
+    <div class="kv"><span class="k">Signed in as</span><span class="v">nodrits@gmail.com (Principal)</span></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px">
       <button class="btn btn-ghost" id="modeToggleBtn">Switch Mode (${mode === 'Principal' ? 'Teacher' : 'Principal'})</button>
       <button class="btn btn-ghost" id="themeToggleBtn">Switch Theme</button>
-      <button class="btn btn-ghost" id="resetBtn" style="border-color:var(--red); color:var(--red-fg)">🔄 Reset Demo Data</button>
+      <button class="btn btn-ghost" id="resetBtn" style="border-color:var(--red); color:var(--red-fg)">🔄 Reload Data from Supabase</button>
+      <button class="btn btn-ghost" id="signOutBtn">🚪 Sign Out</button>
     </div>
-    <p style="color:var(--muted); font-size:13px; margin-top:12px">Resetting the demo data will remove all changes and restore the original seed data.</p>
+    <p style="color:var(--muted); font-size:13px; margin-top:12px">Reloading re-downloads the live data from Supabase and discards any unsynced local edits. The demo seed data in Supabase is never wiped.</p>
   </div>`;
 }
 
@@ -842,8 +1102,8 @@ function bindView(){
   const attClass = $('#attClass'); if (attClass) attClass.addEventListener('change', e => { F.attClass = e.target.value; render(); });
   const attDate = $('#attDate'); if (attDate) attDate.addEventListener('change', e => { F.attDate = e.target.value || todayISO(); render(); });
   document.querySelectorAll('[data-att]').forEach(b => b.addEventListener('click', ()=> { const [id, st] = b.dataset.att.split('|'); setAtt(id, st); }));
-  const allP = $('#markAllP'); if (allP) allP.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'P'; }); saveDB(); render(); toast('All marked present'); });
-  const allA = $('#markAllA'); if (allA) allA.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'A'; }); saveDB(); render(); toast('All marked absent'); });
+  const allP = $('#markAllP'); if (allP) allP.addEventListener('click', async ()=> { const list = DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass); list.forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'P'; }); saveDB(); render(); toast('All marked present'); await sbUpsert('attendance', list.map(s => ({ student_id:s.id, att_date:F.attDate, status:'P' })), 'student_id,att_date'); });
+  const allA = $('#markAllA'); if (allA) allA.addEventListener('click', async ()=> { const list = DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass); list.forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'A'; }); saveDB(); render(); toast('All marked absent'); await sbUpsert('attendance', list.map(s => ({ student_id:s.id, att_date:F.attDate, status:'A' })), 'student_id,att_date'); });
 
   const fm = $('#feeMonth'); if (fm) fm.addEventListener('change', e => { F.feeMonth = e.target.value; render(); });
   const fs = $('#feeSearch'); if (fs) fs.addEventListener('input', e => { F.feeQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#feeSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
@@ -855,24 +1115,35 @@ function bindView(){
   document.querySelectorAll('[data-marks]').forEach(b => b.addEventListener('click', ()=> openMarksForm(b.dataset.marks)));
 
   const admForm = $('#admForm');
-  if (admForm) admForm.addEventListener('submit', e => {
+  if (admForm) admForm.addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const nums = DB.admissions.map(a => Number(a.appNo.replace('SUN-2026-','')));
     const appNo = 'SUN-2026-' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4,'0');
-    DB.admissions.unshift({ id:'A' + Date.now().toString().slice(-4), appNo:appNo, studentName:fd.get('studentName').trim(), fatherName:fd.get('fatherName').trim(), gender:fd.get('gender'), classApplied:fd.get('classApplied'), phone:fd.get('phone').trim(), prevSchool:fd.get('prevSchool').trim() || '—', address:fd.get('address').trim(), status:'Pending', date:todayISO() });
-    saveDB(); render();
-    toast('Application submitted — ' + appNo);
+    const na = { id:'A' + Date.now().toString().slice(-4), appNo:appNo, studentName:fd.get('studentName').trim(), fatherName:fd.get('fatherName').trim(), gender:fd.get('gender'), classApplied:fd.get('classApplied'), phone:fd.get('phone').trim(), parentEmail:(fd.get('parentEmail') || '').trim(), prevSchool:fd.get('prevSchool').trim() || '—', address:fd.get('address').trim(), status:'Pending', date:todayISO() };
+    if (await sbInsert('admissions', unmapAdmission(na))) {
+      DB.admissions.unshift(na);
+      saveDB(); render();
+      toast('Application submitted — ' + appNo);
+    }
   });
   const admStatus = $('#admStatus'); if (admStatus) admStatus.addEventListener('change', e => { F.admStatus = e.target.value; render(); });
 
   const nf = $('#noticeForm');
-  if (nf) nf.addEventListener('submit', e => {
+  if (nf) nf.addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    DB.notices.unshift({ id:'N' + Date.now().toString().slice(-4), title:fd.get('title').trim(), body:fd.get('body').trim(), audience:fd.get('audience'), date:todayISO() });
-    saveDB(); render(); toast('Notice posted');
+    const nn = { id:'N' + Date.now().toString().slice(-4), title:fd.get('title').trim(), body:fd.get('body').trim(), audience:fd.get('audience'), date:todayISO() };
+    if (await sbInsert('notices', unmapNotice(nn))) {
+      DB.notices.unshift(nn);
+      saveDB(); render(); toast('Notice posted');
+    }
   });
+
+  const certStatus = $('#certStatus'); if (certStatus) certStatus.addEventListener('change', e => { F.certStatus = e.target.value; render(); });
+  // NOTE: data-open-certreq / data-approve-cert / data-reject-cert buttons are
+  // handled by the document-level delegation in init (same as admissions),
+  // so they are NOT bound here — binding both would fire twice.
 
   const cs = $('#certStudent'); if (cs) cs.addEventListener('change', e => { certStudentId = e.target.value || null; render(); });
   const cc = $('#charCertBtn'); if (cc) cc.addEventListener('click', ()=> { const s = studentById(certStudentId); if (s) showDoc(certHTML('Character', s)); });
@@ -884,7 +1155,8 @@ function bindView(){
 
   const mt = $('#modeToggleBtn'); if (mt) mt.addEventListener('click', toggleMode);
   const tt = $('#themeToggleBtn'); if (tt) tt.addEventListener('click', toggleTheme);
-  const rb = $('#resetBtn'); if (rb) rb.addEventListener('click', ()=> { if (confirm('Reset demo data? All changes will be removed.')) resetDB(); });
+  const rb = $('#resetBtn'); if (rb) rb.addEventListener('click', ()=> { if (confirm('Reload all data from Supabase? Any unsynced local edits will be discarded.')) resetDB(); });
+  const so = $('#signOutBtn'); if (so) so.addEventListener('click', ()=> { if (confirm('Sign out of Sunrise School System?')) signOut(); });
 }
 
 /* ================= INIT ================= */
@@ -901,10 +1173,9 @@ function toggleTheme(){
   root.setAttribute('data-theme', next);
   localStorage.setItem('sss-theme', next);
 }
-(function init(){
+(async function init(){
   const savedTheme = localStorage.getItem('sss-theme');
   if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
-  loadDB();
   $('#modeChip').addEventListener('click', toggleMode);
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#sheetBack').addEventListener('click', closeSheet);
@@ -917,8 +1188,21 @@ function toggleTheme(){
     const ap = e.target.closest('[data-approve-adm]');
     if (ap) { approveAdmission(ap.dataset.approveAdm); return; }
     const rj = e.target.closest('[data-reject-adm]');
-    if (rj) { const a = DB.admissions.find(x => x.id === rj.dataset.rejectAdm); if (a) { a.status = 'Rejected'; saveDB(); closeSheet(); render(); toast('Application rejected'); } return; }
+    if (rj) { openRejectAdmission(rj.dataset.rejectAdm); return; }
+    const oc = e.target.closest('[data-open-certreq]');
+    if (oc) { openCertReqDetail(oc.dataset.openCertreq); return; }
+    const ac = e.target.closest('[data-approve-cert]');
+    if (ac) { approveCertReq(ac.dataset.approveCert); return; }
+    const rc2 = e.target.closest('[data-reject-cert]');
+    if (rc2) { openRejectCertReq(rc2.dataset.rejectCert); return; }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  // Sign in first: anon has no access to students/teachers/attendance/fees/results.
+  try {
+    const { data } = await sb.auth.getSession();
+    authed = !!data.session;
+  } catch(e) { authed = false; }
+  if (!authed) { showLogin(); return; }
+  await loadDB();
   render();
 })();
