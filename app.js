@@ -296,7 +296,7 @@ function vLogin(){
     <h2 style="margin:8px 0 4px">Sunrise School System</h2>
     <p style="color:var(--muted); margin:0 0 18px">I-14, Islamabad • Principal sign-in required.<br/>School data is stored securely in Supabase.</p>
     <form id="loginForm" style="text-align:left">
-      <label class="field">Email<input type="email" name="email" required placeholder="nodrits@gmail.com" autocomplete="username" /></label>
+      <label class="field">Email<input type="email" name="email" required placeholder="Enter your email here" autocomplete="username" /></label>
       <label class="field">Password<input type="password" name="password" required placeholder="Your principal password" autocomplete="current-password" /></label>
       <div id="loginErr" style="color:var(--red-fg); font-size:13px; min-height:18px; margin:4px 0 8px"></div>
       <button class="btn btn-gold btn-block" type="submit">Sign In</button>
