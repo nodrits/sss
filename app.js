@@ -301,6 +301,7 @@ function vLogin(){
       <div id="loginErr" style="color:var(--red-fg); font-size:13px; min-height:18px; margin:4px 0 8px"></div>
       <button class="btn btn-gold btn-block" type="submit">Sign In</button>
     </form>
+    <p style="margin:12px 0 0; text-align:center"><a href="#" id="forgotPw" style="color:var(--muted); font-size:13px">Forgot password?</a></p>
     <p style="color:var(--muted); font-size:12.5px; margin-top:14px">Only the principal can sign in. Your session stays saved on this device until you sign out.</p>
   </div>`;
 }
@@ -311,6 +312,64 @@ function showLogin(){
   if (v) v.innerHTML = vLogin();
   const f = $('#loginForm');
   if (f) f.addEventListener('submit', doLogin);
+  const fp = $('#forgotPw');
+  if (fp) fp.addEventListener('click', doForgotPassword);
+}
+async function doForgotPassword(e){
+  e.preventDefault();
+  const errEl = $('#loginErr');
+  const email = String((document.querySelector('#loginForm input[name="email"]') || {}).value || '').trim();
+  if (!email) { if (errEl) errEl.textContent = 'Reset email ke liye pehle email likho.'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://sss-sigma-virid.vercel.app/' });
+  if (error) { if (errEl) errEl.textContent = 'Reset email nahi bheji ja saki: ' + error.message; return; }
+  if (errEl) { errEl.style.color = 'var(--green-fg, #4ade80)'; errEl.textContent = 'Reset email bhej di — inbox (aur spam) check karo.'; }
+  toast('Password reset email sent');
+}
+/* ================= SET NEW PASSWORD (reset-link flow) ================= */
+function vResetPassword(){
+  return `
+  <div class="glass card-pad" style="max-width:430px; margin:48px auto 0; text-align:center">
+    <div style="font-size:44px">🔑</div>
+    <h2 style="margin:8px 0 4px">Set New Password</h2>
+    <p style="color:var(--muted); margin:0 0 18px">Reset link se aaye ho — apna naya principal password set karo.</p>
+    <form id="resetPwForm" style="text-align:left">
+      <label class="field">New password<input type="password" name="password1" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password" /></label>
+      <label class="field">Confirm new password<input type="password" name="password2" required minlength="6" placeholder="Repeat new password" autocomplete="new-password" /></label>
+      <div id="resetErr" style="color:var(--red-fg); font-size:13px; min-height:18px; margin:4px 0 8px"></div>
+      <button class="btn btn-gold btn-block" type="submit">Set New Password</button>
+    </form>
+  </div>`;
+}
+function showResetPassword(){
+  view = 'resetpw';
+  renderNav();
+  const v = $('#view');
+  if (v) v.innerHTML = vResetPassword();
+  const f = $('#resetPwForm');
+  if (f) f.addEventListener('submit', doResetPassword);
+}
+async function doResetPassword(e){
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const p1 = String(fd.get('password1') || '');
+  const p2 = String(fd.get('password2') || '');
+  const errEl = $('#resetErr');
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (p1 !== p2) { if (errEl) errEl.textContent = 'Dono passwords same nahi hain.'; return; }
+  if (p1.length < 6) { if (errEl) errEl.textContent = 'Password kam se kam 6 characters ka ho.'; return; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  const { error } = await sb.auth.updateUser({ password: p1 });
+  if (error) {
+    if (errEl) errEl.textContent = 'Password update nahi hua: ' + error.message;
+    if (btn) { btn.disabled = false; btn.textContent = 'Set New Password'; }
+    return;
+  }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e2){}
+  authed = true;
+  await loadDB();
+  view = 'dashboard';
+  render();
+  toast('Password updated — signed in');
 }
 async function doLogin(e){
   e.preventDefault();
@@ -1328,6 +1387,9 @@ function toggleTheme(){
     const { data } = await sb.auth.getSession();
     authed = !!data.session;
   } catch(e) { authed = false; }
+  // Password-reset link (email) lands here with #access_token=…&type=recovery — show the set-new-password screen.
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  if (hashParams.get('type') === 'recovery') { showResetPassword(); return; }
   if (!authed) { showLogin(); return; }
   await loadDB();
   render();
