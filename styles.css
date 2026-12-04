@@ -4,8 +4,9 @@
    glows bleed straight through the cards. Heavy backdrop blur (26px) +
    saturate(1.4), a bright 1px top inner highlight and a diagonal sheen
    band on cards, sidebar and hero. Buttons carry a strong top specular
-   band for a wet-gloss read at a glance. Brand colours are unchanged and
-   both dark / light themes are supported. Print documents (.doc) stay matte. */
+   band for a wet-gloss read at a glance. Brand colours are unchanged.
+   SINGLE dark glossy theme only — the cream/light theme was removed
+   5 Dec 2026 on the user's instruction. Print documents (.doc) stay matte. */
 
 :root, :root[data-theme="dark"] {
   color-scheme: dark;
@@ -42,41 +43,7 @@
   --gold-gloss: linear-gradient(180deg, #fdf3c2 0%, #f2d68e 30%, #d9b266 58%, #b08a3c 100%);
   --emerald-gloss: linear-gradient(180deg, #37bd80 0%, #1d8a5c 46%, #0f5c3c 100%);
 }
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f2efe8;
-  --body-bg: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 140px), radial-gradient(900px 640px at 8% -10%, rgba(211,171,99,.40), transparent 62%), radial-gradient(820px 660px at 108% 18%, rgba(16,120,80,.24), transparent 62%), radial-gradient(900px 700px at 50% 118%, rgba(140,32,78,.18), transparent 62%), linear-gradient(168deg, #f8f6f0 0%, #f2efe8 46%, #ede8dc 100%);
-  --ink: #221c10;
-  --ink-2: #4c4433;
-  --muted: #7d7460;
-  --accent: #8f6b1f;
-  --accent-ink: #fff8e7;
-  --accent-soft: rgba(160,120,40,.14);
-  --emerald: #0e6b45;
-  --emerald-deep: linear-gradient(150deg, #166b45 0%, #0e5136 45%, #0d3325 100%);
-  --glass-bg: linear-gradient(180deg, rgba(255,255,255,.48) 0%, rgba(255,255,255,.22) 38%, rgba(255,255,255,.10) 62%, rgba(211,171,99,.06) 100%);
-  --glass-strong: linear-gradient(165deg, rgba(255,255,255,.80), rgba(247,244,236,.86));
-  --glass-border: rgba(31,26,16,.14);
-  --glass-hi: rgba(255,255,255,.75);
-  --surface: rgba(255,255,255,.6);
-  --surface-alt: rgba(31,26,16,.06);
-  --field-bg: linear-gradient(180deg, rgba(93,72,25,.12) 0%, rgba(93,72,25,.03) 45%, rgba(255,255,255,0) 70%), rgba(255,255,255,.82);
-  --field-shadow: rgba(93,72,25,.14);
-  --red: #b3372c; --red-bg: #f9e3e0; --red-fg: #7c2415;
-  --amber: #a86e0d; --amber-bg: #f7ecd4; --amber-fg: #6b4a08;
-  --blue: #35619c; --blue-bg: #dfe9f5; --blue-fg: #274a75;
-  --green: #0c6b4a; --green-bg: #dff0e6; --green-fg: #0c5138;
-  --shadow: 0 14px 32px rgba(60,48,20,.16), 0 2px 8px rgba(60,48,20,.10);
-  --shadow-sm: 0 5px 16px rgba(60,48,20,.12);
-  --tabbar-bg: rgba(250,248,242,.66);
-  /* gloss tokens */
-  --gloss-hi: rgba(255,255,255,.85);
-  --gloss-hi-soft: rgba(255,255,255,.55);
-  --gloss-lo: rgba(93,72,25,.16);
-  --sheen: linear-gradient(180deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,.2) 38%, rgba(255,255,255,0) 58%);
-  --gold-gloss: linear-gradient(180deg, #e9c98a 0%, #c39a4e 40%, #8f6b1f 72%, #77571a 100%);
-  --emerald-gloss: linear-gradient(180deg, #2aa876 0%, #0e6b45 50%, #0a4f34 100%);
-}
+/* Light/cream theme REMOVED 5 Dec 2026 (user: cream background bilkul hta do, sirf glossy theme) — single dark glossy theme only. */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -319,11 +286,8 @@ textarea { min-height: 76px; resize: vertical; }
 .att-btns button:active { transform: translateY(1px); }
 .att-btns button.on-P { background-color: var(--accent); background-image: var(--sheen); border-color: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 var(--gloss-hi), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(160,120,40,.35); }
 .att-btns button.on-A { background-color: var(--red); background-image: var(--sheen); border-color: var(--red); color: #2a0f0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(180,60,40,.35); }
-:root[data-theme="light"] .att-btns button.on-A { color: #fff; }
 .att-btns button.on-L { background-color: var(--amber); background-image: var(--sheen); border-color: var(--amber); color: #2a1a04; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(180,130,30,.35); }
-:root[data-theme="light"] .att-btns button.on-L { color: #fff; }
 .att-btns button.on-E { background-color: var(--blue); background-image: var(--sheen); border-color: var(--blue); color: #0d1a38; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(60,90,140,.35); }
-:root[data-theme="light"] .att-btns button.on-E { color: #fff; }
 .att-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
 .att-row + .att-row { border-top: 1px solid var(--glass-border); }
 .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -419,9 +383,7 @@ table.tbl tbody tr:hover td { background: linear-gradient(180deg, rgba(255,255,2
 .att3 button:active { transform: translateY(1px); }
 .att3 button.on-P { background-color: var(--accent); background-image: var(--sheen); border-color: var(--accent); color: var(--accent-ink); box-shadow: inset 0 1px 0 var(--gloss-hi), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(160,120,40,.35); }
 .att3 button.on-A { background-color: var(--red); background-image: var(--sheen); border-color: var(--red); color: #2a0f0c; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(180,60,40,.35); }
-:root[data-theme="light"] .att3 button.on-A { color: #fff; }
 .att3 button.on-L { background-color: var(--amber); background-image: var(--sheen); border-color: var(--amber); color: #2a1a04; box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.18), 0 3px 10px rgba(180,130,30,.35); }
-:root[data-theme="light"] .att3 button.on-L { color: #fff; }
 .sum-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
 .sum-box .cell {
   text-align: center; padding: 12px 6px; border-radius: 14px; background-color: var(--surface); background-image: var(--sheen);

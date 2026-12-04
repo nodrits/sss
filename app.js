@@ -1244,7 +1244,6 @@ function vMore(){
     <div class="kv"><span class="k">Signed in as</span><span class="v">nodrits@gmail.com (Principal)</span></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px">
       <button class="btn btn-ghost" id="modeToggleBtn">Switch Mode (${mode === 'Principal' ? 'Teacher' : 'Principal'})</button>
-      <button class="btn btn-ghost" id="themeToggleBtn">Switch Theme</button>
       <button class="btn btn-ghost" id="resetBtn" style="border-color:var(--red); color:var(--red-fg)">🔄 Reload Data from Supabase</button>
       <button class="btn btn-ghost" id="signOutBtn">🚪 Sign Out</button>
     </div>
@@ -1337,7 +1336,6 @@ function bindView(){
   const wb = $('#webCheckBtn'); if (wb) wb.addEventListener('click', ()=> checkResult(F.webClass, $('#webRoll').value));
 
   const mt = $('#modeToggleBtn'); if (mt) mt.addEventListener('click', toggleMode);
-  const tt = $('#themeToggleBtn'); if (tt) tt.addEventListener('click', toggleTheme);
   const rb = $('#resetBtn'); if (rb) rb.addEventListener('click', ()=> { if (confirm('Reload all data from Supabase? Any unsynced local edits will be discarded.')) resetDB(); });
   const so = $('#signOutBtn'); if (so) so.addEventListener('click', ()=> { if (confirm('Sign out of Sunrise School System?')) signOut(); });
 }
@@ -1349,18 +1347,12 @@ function toggleMode(){
   render();
   toast(mode === 'Principal' ? 'Principal mode on — salary is visible' : 'Teacher mode on — salary is hidden');
 }
-function toggleTheme(){
-  const root = document.documentElement;
-  const cur = root.getAttribute('data-theme') || 'dark';
-  const next = cur === 'dark' ? 'light' : 'dark';
-  root.setAttribute('data-theme', next);
-  localStorage.setItem('sss-theme', next);
-}
 (async function init(){
-  const savedTheme = localStorage.getItem('sss-theme');
-  if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+  /* Single dark glossy theme only — cream/light theme removed 5 Dec 2026.
+     Force dark and clear any saved 'light' choice on this device. */
+  document.documentElement.setAttribute('data-theme', 'dark');
+  localStorage.removeItem('sss-theme');
   $('#modeChip').addEventListener('click', toggleMode);
-  $('#themeBtn').addEventListener('click', toggleTheme);
   $('#sheetBack').addEventListener('click', closeSheet);
   // Delegation: these buttons are injected later into the sheet or result-check output
   document.addEventListener('click', e => {
