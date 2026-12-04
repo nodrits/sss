@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/(.*)", "destination": "https://sunrise-sms.onrender.com/$1" }]
+}
