@@ -1,6 +1,9 @@
 /* Sunrise School System — I-14, Islamabad
    Stage 2: data lives in Supabase (project sunrise-school-system) and is
    synced on every change. localStorage (key: sss-db-v1) is only a read cache.
+   Stage 5: approving a certificate request generates a real PDF (vendored
+   jsPDF) and uploads it to the public 'certificates' Storage bucket; the
+   public URL is stored in certificate_requests.document_url.
    Sign-in as the principal (Supabase Auth) is required — anon has no access
    to students/teachers/attendance/fees/results. Seed data: Session 2026-2027,
    Mid Term Exam 2026. */
@@ -867,10 +870,12 @@ function vCertRequests(){
           <button class="btn btn-ghost btn-sm" style="flex:1" data-open-certreq="${c.id}">Details</button>
           ${c.status === 'pending' ? `<button class="btn btn-emerald btn-sm" style="flex:1" data-approve-cert="${c.id}">✅ Approve</button>` : ''}
           ${c.status === 'pending' ? `<button class="btn btn-ghost btn-sm" style="flex:1" data-reject-cert="${c.id}">❌ Decline</button>` : ''}
+          ${c.status === 'approved' && c.documentUrl ? `<a class="btn btn-gold btn-sm" style="flex:1; text-align:center" href="${esc(c.documentUrl)}" target="_blank" rel="noopener">📥 Download PDF</a>` : ''}
+          ${c.status === 'approved' && !c.documentUrl ? `<button class="btn btn-gold btn-sm" style="flex:1" data-generate-cert="${c.id}">🔄 Generate PDF</button>` : ''}
         </div>
       </div>`; }).join('') || '<div class="empty">No certificate requests yet</div>'}
   </div>
-  <p style="color:var(--muted); font-size:13px; margin-top:12px">Approving records the decision here. The PDF itself is generated in Stage 5 — document links will appear then.</p>`;
+  <p style="color:var(--muted); font-size:13px; margin-top:12px">Approving generates the certificate PDF automatically and stores its link here — the parent downloads it from the public site's status check.</p>`;
 }
 function openCertReqDetail(id){
   const c = (DB.certRequests || []).find(x => x.id === id);
@@ -887,16 +892,135 @@ function openCertReqDetail(id){
     ${c.decisionNote ? `<div class="kv"><span class="k">Decision note</span><span class="v">${esc(c.decisionNote)}</span></div>` : ''}
     <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap">
       ${c.status === 'pending' ? `<button class="btn btn-emerald" data-approve-cert="${c.id}">✅ Approve</button>` : ''}
+      ${c.status === 'approved' && c.documentUrl ? `<a class="btn btn-gold" href="${esc(c.documentUrl)}" target="_blank" rel="noopener">📥 Download Certificate (PDF)</a>` : ''}
+      ${c.status === 'approved' && !c.documentUrl ? `<button class="btn btn-gold" data-generate-cert="${c.id}">🔄 Generate PDF</button>` : ''}
       ${c.parentPhone ? `<a class="btn btn-ghost" href="${waLink(c.parentPhone, 'Hello, this is to inform you from Sunrise School System, I-14 Islamabad that the certificate request for ' + c.studentName + ' (' + (CERT_TYPE_LABEL[c.requestType] || c.requestType) + ') is: ' + c.status + '. Thank you.')}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
       ${c.parentEmail ? `<a class="btn btn-ghost" href="mailto:${encodeURIComponent(c.parentEmail)}?subject=${encodeURIComponent('Certificate request — ' + c.studentName)}&body=${encodeURIComponent('Hello,\n\nThis is to inform you from Sunrise School System, I-14 Islamabad that the certificate request for ' + c.studentName + ' (' + (CERT_TYPE_LABEL[c.requestType] || c.requestType) + ') is: ' + c.status + '.\n\nThank you.')}">✉️ Email</a>` : ''}
     </div>`);
+}
+/* ================= CERTIFICATE PDF (Stage 5) ================= */
+// Generates a real PDF certificate with jsPDF (vendored, no CDN) and uploads
+// it to the public 'certificates' Storage bucket. The public URL is stored
+// in certificate_requests.document_url so the parent can download it from
+// the public site's status check.
+function certNumber(c){
+  return 'SUN-2026-' + String(c.id || '').replace(/-/g, '').slice(0, 8).toUpperCase();
+}
+function buildCertPDF(c){
+  const s = studentById(c.studentId) || { name:c.studentName, fatherName:'', gender:'', className:'', rollNo:c.rollNo || '', admissionDate:'', address:'' };
+  const school = (DB.school || {});
+  const doc = new window.jspdf.jsPDF({ unit:'pt', format:'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const cx = W / 2;
+  let y = 64;
+  // Border
+  doc.setDrawColor(15, 61, 46); doc.setLineWidth(2);
+  doc.rect(28, 28, W - 56, H - 56);
+  doc.setLineWidth(0.5); doc.rect(34, 34, W - 68, H - 68);
+  // Header
+  doc.setFont('times', 'bold'); doc.setFontSize(26); doc.setTextColor(15, 61, 46);
+  doc.text(school.name || 'Sunrise School System', cx, y, { align:'center' });
+  y += 22;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(80, 80, 80);
+  doc.text((school.address || 'I-14, Islamabad') + '  •  Principal: ' + (school.principal || 'Nouman Asif') + '  •  Session ' + (school.session || '2026–2027'), cx, y, { align:'center' });
+  y += 14;
+  doc.setDrawColor(180, 140, 40); doc.setLineWidth(1.5); doc.line(60, y, W - 60, y);
+  y += 44;
+  // Title
+  doc.setFont('times', 'bold'); doc.setFontSize(22); doc.setTextColor(30, 30, 30);
+  doc.text(CERT_TYPE_LABEL[c.requestType] || 'Certificate', cx, y, { align:'center' });
+  y += 26;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(110, 110, 110);
+  doc.text('Certificate No: ' + certNumber(c) + '    •    Date of Issue: ' + fmtDate(todayISO()), cx, y, { align:'center' });
+  y += 40;
+  // Body
+  doc.setFont('times', 'normal'); doc.setFontSize(13); doc.setTextColor(30, 30, 30);
+  const sonDaughter = s.gender === 'Female' ? 'daughter' : 'son';
+  const lines = doc.splitTextToSize(
+    'This is to certify that ' + s.name + ', ' + sonDaughter + ' of ' + (s.fatherName || '—') + ', a student of ' + (s.className || '—') + ' (Roll No ' + (s.rollNo || c.rollNo || '—') + ') at Sunrise School System, I-14 Islamabad, ' +
+    (c.requestType === 'character_certificate'
+      ? 'has remained a student of good character. During their time at the school, their conduct and behaviour remained excellent. This certificate is issued on their request.'
+      : c.requestType === 'leaving_certificate'
+      ? 'is leaving our school. Admission date: ' + fmtDate(s.admissionDate) + '. This certificate is issued on their request.'
+      : 'has appeared in the ' + (school.term || 'Mid Term Exam 2026') + '. The result is shown below.'),
+    W - 140);
+  doc.text(lines, 70, y);
+  y += lines.length * 20 + 18;
+  // Result table (result_card only, when marks exist)
+  if (c.requestType === 'result_card') {
+    const res = (DB.results || []).find(r => r.studentId === s.id);
+    if (res && res.subjects && Object.keys(res.subjects).length) {
+      const entries = Object.entries(res.subjects);
+      const total = entries.reduce((a, [, v]) => a + Number(v || 0), 0);
+      const pct = total / (entries.length * 100) * 100;
+      const grade = pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 50 ? 'D' : 'F';
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(30, 30, 30);
+      doc.text('Subject', 90, y); doc.text('Marks (out of 100)', W - 190, y);
+      y += 6; doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.5); doc.line(70, y, W - 70, y); y += 18;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(12);
+      entries.forEach(([sub, marks]) => { doc.text(sub, 90, y); doc.text(String(marks), W - 190, y); y += 18; });
+      doc.setDrawColor(200, 200, 200); doc.line(70, y, W - 70, y); y += 18;
+      doc.setFont('helvetica', 'bold');
+      doc.text('Total: ' + total + ' / ' + (entries.length * 100) + '    •    ' + pct.toFixed(1) + '%    •    Grade ' + grade, 70, y);
+      y += 30;
+    } else {
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(12); doc.setTextColor(90, 90, 90);
+      doc.text('No marks recorded for this student yet.', 70, y);
+      y += 30;
+    }
+  }
+  // Signatures
+  y = Math.max(y, 560);
+  doc.setDrawColor(30, 30, 30); doc.setLineWidth(0.75);
+  doc.line(70, y + 24, 190, y + 24);
+  doc.line(W - 190, y + 24, W - 70, y + 24);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(30, 30, 30);
+  doc.text('Class Teacher', 90, y + 42);
+  doc.text('Principal', W - 170, y + 42);
+  doc.setFont('helvetica', 'bold');
+  doc.text(school.principal || 'Nouman Asif', W - 170, y + 58);
+  // Footer
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(130, 130, 130);
+  doc.text('This is a computer-generated certificate from Sunrise School System, I-14 Islamabad.', cx, H - 52, { align:'center' });
+  return doc;
+}
+async function uploadCertPDF(c){
+  if (!window.jspdf) { toast('PDF library not loaded — cannot generate the certificate', true); return null; }
+  try {
+    const doc = buildCertPDF(c);
+    const blob = doc.output('blob');
+    const path = 'cert-' + c.id + '.pdf';
+    const { error } = await sb.storage.from('certificates').upload(path, blob, { contentType:'application/pdf', upsert:true });
+    if (error) throw new Error(error.message);
+    const { data } = sb.storage.from('certificates').getPublicUrl(path);
+    const url = data.publicUrl;
+    await sbUpdate('certificate_requests', { document_url:url }, { id:c.id });
+    c.documentUrl = url; saveDB();
+    return url;
+  } catch (e) {
+    toast('PDF upload failed: ' + e.message, true);
+    return null;
+  }
+}
+async function regenerateCertPDF(id){
+  const c = (DB.certRequests || []).find(x => x.id === id);
+  if (!c) return;
+  toast('Generating certificate PDF…');
+  const url = await uploadCertPDF(c);
+  if (url) { render(); toast('Certificate PDF ready — the parent can download it'); }
+  else { render(); }
 }
 async function approveCertReq(id, note){
   const c = (DB.certRequests || []).find(x => x.id === id);
   if (!c) return;
   c.status = 'approved'; if (note) c.decisionNote = note;
   await sbUpdate('certificate_requests', { status:'approved', decided_at:new Date().toISOString(), decision_note:note || null }, { id: c.id });
-  saveDB(); closeSheet(); render(); toast('Certificate request approved');
+  saveDB(); closeSheet(); render();
+  toast('Certificate request approved — generating PDF…');
+  const url = await uploadCertPDF(c);
+  if (url) { render(); toast('Certificate approved — PDF ready for the parent'); }
+  else { render(); toast('Approved, but the PDF could not be generated — use "Generate PDF" to retry', true); }
 }
 function openRejectCertReq(id){
   const c = (DB.certRequests || []).find(x => x.id === id);
@@ -1195,6 +1319,8 @@ function toggleTheme(){
     if (ac) { approveCertReq(ac.dataset.approveCert); return; }
     const rc2 = e.target.closest('[data-reject-cert]');
     if (rc2) { openRejectCertReq(rc2.dataset.rejectCert); return; }
+    const gc = e.target.closest('[data-generate-cert]');
+    if (gc) { regenerateCertPDF(gc.dataset.generateCert); return; }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   // Sign in first: anon has no access to students/teachers/attendance/fees/results.
