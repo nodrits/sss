@@ -1,6 +1,6 @@
 /* Sunrise School System — I-14, Islamabad
-   Standalone static app. Data sirf browser localStorage mein save hota hai (key: sss-db-v1).
-   Koi backend / Supabase nahi. Seed data: Session 2026-2027, Mid Term Exam 2026. */
+   Standalone static app. Data is only saved in the browser localStorage (key: sss-db-v1).
+   No backend / Supabase. Seed data: Session 2026-2027, Mid Term Exam 2026. */
 'use strict';
 
 /* ================= SEED DATA ================= */
@@ -67,7 +67,7 @@ function seedTeachers(){
 }
 
 function seedFees(students){
-  // Dec 2026: kul fee Rs 101,500 — collected Rs 76,750, due Rs 24,750 (4 Unpaid + 5 Partial = 9 challan baqi)
+  // Dec 2026: total fee Rs 101,500 — collected Rs 76,750, due Rs 24,750 (4 Unpaid + 5 Partial = 9 challans pending)
   const raw = [
     { studentId:"S01", fee:3000, paid:3000, receipt:"REC-00001", method:"Cash", paidOn:"2026-12-05", txnRef:"" },
     { studentId:"S02", fee:3000, paid:3000, receipt:"REC-00002", method:"JazzCash", paidOn:"2026-12-05", txnRef:"TXN20260178" },
@@ -101,7 +101,7 @@ function seedFees(students){
 }
 
 function seedResults(){
-  // 18 results — Mid Term Exam 2026. Subjects total 100 each.
+  // 18 results — Mid Term Exam 2026. Each subject is out of 100.
   const raw = [
     { studentId:"S10", subjects:{"English": 63, "Urdu": 55, "Math": 64, "Science": 56, "Islamiyat": 65} },
     { studentId:"S11", subjects:{"English": 79, "Urdu": 72, "Math": 82, "Science": 75, "Islamiyat": 68} },
@@ -138,15 +138,15 @@ function seedAdmissions(){
 
 function seedNotices(){
   return [
-    { title:"Winter Holidays", body:"School 24 December se 1 January tak winter holidays ki wajah se band rahega. Classes 2 January se dobara shuru hongi.", audience:"All", date:"2026-12-04" },
-    { title:"Parent Teacher Meeting (PTM)", body:"Saturday ko subah 9 se 12 baje tak PTM hogi. Tamam walidain se guzarish hai ke lazmi tashreef layein aur bachon ki progress par baat karein.", audience:"Parents", date:"2026-12-04" },
-    { title:"Mid Term Result Day", body:"Mid Term Exam ka result Saturday ko announce hoga. Report cards bachon ke haath bheje jayenge; walidain roll number se online result bhi check kar sakte hain.", audience:"All", date:"2026-12-04" },
-    { title:"Fees Jama Karwane ki Yaad Dehani", body:"Is month ki fees ki aakhri tareekh 10 hai. JazzCash / Easypaisa / Bank / Cash se jama karwa kar receipt lazmi hasil karein.", audience:"Parents", date:"2026-12-04" }
+    { title:"Winter Holidays", body:"The school will remain closed for winter holidays from 24 December to 1 January. Classes will resume on 2 January.", audience:"All", date:"2026-12-04" },
+    { title:"Parent Teacher Meeting (PTM)", body:"The PTM will be held on Saturday from 9 AM to 12 PM. All parents are requested to attend and discuss their children's progress.", audience:"Parents", date:"2026-12-04" },
+    { title:"Mid Term Result Day", body:"The Mid Term Exam result will be announced on Saturday. Report cards will be sent home with the students; parents can also check the result online using the roll number.", audience:"All", date:"2026-12-04" },
+    { title:"Fee Payment Reminder", body:"The last date to pay this month's fee is the 10th. Please pay via JazzCash / Easypaisa / Bank / Cash and collect your receipt.", audience:"Parents", date:"2026-12-04" }
   ].map((r,i)=>({ id:'N'+String(i+1).padStart(2,'0'), title:r.title, body:r.body, audience:r.audience, date:r.date }));
 }
 
 function seedAttendance(){
-  // 4 Dec 2026: 22 hazir, 3 ghair hazir (Ahmed Raza, Iqra Aslam, Eman Fatima), 2 leave (Mahnoor Fatima, Talha Mehmood)
+  // 4 Dec 2026: 22 present, 3 absent (Ahmed Raza, Iqra Aslam, Eman Fatima), 2 on leave (Mahnoor Fatima, Talha Mehmood)
   const m = {};
   for (let i = 1; i <= 27; i++) m['S'+String(i).padStart(2,'0')] = 'P';
   ["S05", "S14", "S23"].forEach(id => m[id] = 'A');
@@ -175,12 +175,12 @@ function loadDB(){
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) { DB = JSON.parse(raw); return; }
-  } catch(e) { /* corrupt ho to seed dobara */ }
+  } catch(e) { /* if corrupt, seed again */ }
   DB = buildSeed();
   saveDB();
 }
-function saveDB(){ try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch(e){ toast('Storage full — save nahi ho saka', true); } }
-function resetDB(){ DB = buildSeed(); saveDB(); render(); toast('Demo data reset ho gaya'); }
+function saveDB(){ try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch(e){ toast('Storage full — could not save', true); } }
+function resetDB(){ DB = buildSeed(); saveDB(); render(); toast('Demo data has been reset'); }
 
 /* ================= HELPERS ================= */
 const $ = sel => document.querySelector(sel);
@@ -212,13 +212,13 @@ const F = { q:'', attClass:'All', attDate:todayISO(), feeMonth:'2026-12', feeQ:'
 
 const NAV = [
   { id:'dashboard', label:'Dashboard', icon:'🏠' },
-  { id:'students', label:'Talaba', icon:'🎓' },
-  { id:'attendance', label:'Rozana Hazri', icon:'✅' },
+  { id:'students', label:'Students', icon:'🎓' },
+  { id:'attendance', label:'Daily Attendance', icon:'✅' },
   { id:'fees', label:'Fees', icon:'💰' },
   { id:'results', label:'Results', icon:'📊' },
-  { id:'admissions', label:'Dakhla', icon:'📝' },
+  { id:'admissions', label:'Admissions', icon:'📝' },
   { id:'notices', label:'Notices', icon:'📢' },
-  { id:'teachers', label:'Asatza', icon:'👩‍🏫' },
+  { id:'teachers', label:'Teachers', icon:'👩‍🏫' },
   { id:'certificates', label:'Certificates', icon:'🏅' },
   { id:'website', label:'Website', icon:'🌐' },
   { id:'more', label:'More', icon:'⋯' }
@@ -274,26 +274,26 @@ function vDashboard(){
   const pct = mt.collected + mt.due ? Math.round(mt.collected / (mt.collected + mt.due) * 100) : 0;
   return `
   <section class="hero">
-    <h1>Assalam-o-Alaikum, ${esc(mode === 'Principal' ? 'Principal Nouman Asif' : 'Teacher')} 👋</h1>
+    <h1>Hello, ${esc(mode === 'Principal' ? 'Principal Nouman Asif' : 'Teacher')} 👋</h1>
     <p>Sunrise School System • I-14, Islamabad • Session 2026–2027 • ${esc(DB.school.term)}</p>
     <div class="hero-stats">
-      <div class="hero-stat"><b>${DB.students.length}</b><span>Talaba</span></div>
-      <div class="hero-stat"><b>${DB.teachers.length}</b><span>Asatza</span></div>
+      <div class="hero-stat"><b>${DB.students.length}</b><span>Students</span></div>
+      <div class="hero-stat"><b>${DB.teachers.length}</b><span>Teachers</span></div>
       <div class="hero-stat"><b>${CLASSES.length}</b><span>Classes</span></div>
     </div>
   </section>
 
-  <div class="sec-head"><h2>Fees — December 2026</h2><span class="sub">${pct}% jama</span></div>
+  <div class="sec-head"><h2>Fees — December 2026</h2><span class="sub">${pct}% collected</span></div>
   <div class="stat-cards">
-    <div class="glass stat-card"><div class="k">Jama (Collected)</div><div class="v">${rs(mt.collected)}</div><div class="s">Is mahine</div></div>
-    <div class="glass stat-card"><div class="k">Baqi (Due)</div><div class="v">${rs(mt.due)}</div><div class="s">${mt.unpaid} challan baqi</div></div>
-    <div class="glass stat-card"><div class="k">Aaj Hazir</div><div class="v">${att.p} / ${DB.students.length}</div><div class="s">4 Dec 2026</div></div>
-    <div class="glass stat-card"><div class="k">Pending Dakhle</div><div class="v">${pending.length}</div><div class="s">Dakhla section dekhein</div></div>
+    <div class="glass stat-card"><div class="k">Collected</div><div class="v">${rs(mt.collected)}</div><div class="s">This month</div></div>
+    <div class="glass stat-card"><div class="k">Due</div><div class="v">${rs(mt.due)}</div><div class="s">${mt.unpaid} challans pending</div></div>
+    <div class="glass stat-card"><div class="k">Present Today</div><div class="v">${att.p} / ${DB.students.length}</div><div class="s">4 Dec 2026</div></div>
+    <div class="glass stat-card"><div class="k">Pending Admissions</div><div class="v">${pending.length}</div><div class="s">See the Admissions section</div></div>
   </div>
   <div class="glass card-pad" style="margin-top:14px">
-    <div class="kv"><span class="k">Aaj ki hazri — 4 Dec 2026</span><span class="v">✅ ${att.p} Hazir &nbsp; ❌ ${att.a} Ghair Hazir &nbsp; 🟡 ${att.l} Leave</span></div>
+    <div class="kv"><span class="k">Today's attendance — 4 Dec 2026</span><span class="v">✅ ${att.p} Present &nbsp; ❌ ${att.a} Absent &nbsp; 🟡 ${att.l} Leave</span></div>
     <div class="bar"><i style="width:${Math.round(att.p / DB.students.length * 100)}%"></i></div>
-    <div style="margin-top:14px"><button class="btn btn-gold" data-nav="attendance">Rozana Hazri Kholein</button></div>
+    <div style="margin-top:14px"><button class="btn btn-gold" data-nav="attendance">Open Daily Attendance</button></div>
   </div>
 
   <div class="sec-head"><h2>Recent Receipts</h2><span class="sub">December 2026</span></div>
@@ -301,104 +301,104 @@ function vDashboard(){
     ${paidFees.map(f => { const s = studentById(f.studentId); if (!s) return '';
       return `<div class="row-item"><div class="avatar" style="background:${avatarColor(s.name)}">${initials(s.name)}</div>
       <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • ${esc(f.receipt || '')} • ${fmtDate(f.paidOn)}</div></div>
-      <span class="pill green">${rs(f.paid)}</span></div>`; }).join('') || '<div class="empty">Koi receipt nahi</div>'}
+      <span class="pill green">${rs(f.paid)}</span></div>`; }).join('') || '<div class="empty">No receipts</div>'}
   </div>
 
-  <div class="sec-head"><h2>Pending Dakhle</h2><span class="sub">${pending.length} darkhwastein</span></div>
+  <div class="sec-head"><h2>Pending Admissions</h2><span class="sub">${pending.length} applications</span></div>
   <div class="glass">
     ${pending.map(a => `<div class="row-item"><div class="avatar" style="background:#7a5a1f">📝</div>
-      <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Walid: ${esc(a.fatherName)}</div></div>
-      <button class="btn btn-ghost btn-sm" data-open-admission="${a.id}">Dekhein</button></div>`).join('') || '<div class="empty">Koi pending dakhla nahi</div>'}
+      <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Father: ${esc(a.fatherName)}</div></div>
+      <button class="btn btn-ghost btn-sm" data-open-admission="${a.id}">View</button></div>`).join('') || '<div class="empty">No pending admissions</div>'}
   </div>
 
-  <div class="sec-head"><h2>Notices</h2><span class="sub">Taza tareen</span></div>
+  <div class="sec-head"><h2>Notices</h2><span class="sub">Latest</span></div>
   <div class="glass">
     ${DB.notices.slice(0,3).map(n => `<div class="notice-item"><h4>${esc(n.title)}</h4><p>${esc(n.body)}</p><div class="meta">${fmtDate(n.date)} • ${esc(n.audience)}</div></div>`).join('')}
-    <div style="padding:14px"><button class="btn btn-ghost btn-block" data-nav="notices">Tamam Notices Dekhein</button></div>
+    <div style="padding:14px"><button class="btn btn-ghost btn-block" data-nav="notices">View All Notices</button></div>
   </div>`;
 }
 
-/* ================= TALABA ================= */
+/* ================= STUDENTS ================= */
 function vStudents(){
   const q = F.q.trim().toLowerCase();
   const list = DB.students.filter(s => !q || s.name.toLowerCase().includes(q) || s.className.toLowerCase().includes(q) || s.rollNo.includes(q) || s.fatherName.toLowerCase().includes(q));
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Talaba (${DB.students.length})</h2><span class="sub">Nursery – Class 10</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Students (${DB.students.length})</h2><span class="sub">Nursery – Class 10</span></div>
   <div class="searchbar">
-    <input class="search-input" id="studentSearch" type="text" placeholder="Naam, class ya roll no se talash karein…" value="${esc(F.q)}" />
-    <button class="btn btn-gold" id="addStudentBtn">+ Naya Talib Ilm</button>
+    <input class="search-input" id="studentSearch" type="text" placeholder="Search by name, class or roll no…" value="${esc(F.q)}" />
+    <button class="btn btn-gold" id="addStudentBtn">+ New Student</button>
   </div>
   <div class="glass">
     ${list.map(s => `<button class="row-item" data-student="${s.id}">
       <div class="avatar" style="background:${avatarColor(s.name)}">${initials(s.name)}</div>
-      <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • Roll ${esc(s.rollNo)} • Walid: ${esc(s.fatherName)}</div></div>
-      <span class="chev">›</span></button>`).join('') || '<div class="empty"><span class="big">🔍</span>Koi talib ilm nahi mila</div>'}
+      <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • Roll ${esc(s.rollNo)} • Father: ${esc(s.fatherName)}</div></div>
+      <span class="chev">›</span></button>`).join('') || '<div class="empty"><span class="big">🔍</span>No student found</div>'}
   </div>`;
 }
 
 function vStudentDetail(id){
   const s = studentById(id);
-  if (!s) return '<div class="empty">Talib ilm nahi mila</div>';
+  if (!s) return '<div class="empty">Student not found</div>';
   const fee = feeFor(id, '2026-12');
   const res = DB.results.find(r => r.studentId === id);
-  const msg = `Assalam-o-Alaikum, main Sunrise School System, I-14 Islamabad se baat kar raha hoon. ${s.name} (${s.className}, Roll ${s.rollNo}) ke baray mein maloomat darkar hain. Shukriya.`;
+  const msg = `Hello, this is Sunrise School System, I-14 Islamabad. I need information about ${s.name} (${s.className}, Roll ${s.rollNo}). Thank you.`;
   return `
-  <button class="btn btn-ghost btn-sm" data-nav="students">← Wapas Talaba List</button>
+  <button class="btn btn-ghost btn-sm" data-nav="students">← Back to Students List</button>
   <div class="glass card-pad" style="margin-top:14px; text-align:center">
     <div class="avatar" style="background:${avatarColor(s.name)}; width:72px; height:72px; font-size:24px; margin:0 auto 10px">${initials(s.name)}</div>
     <h2 style="margin:0">${esc(s.name)}</h2>
     <p style="color:var(--muted); margin:6px 0 0">${esc(s.className)} • Roll No ${esc(s.rollNo)} • ${esc(s.gender)} • ${esc(s.status)}</p>
   </div>
   <div class="glass card-pad" style="margin-top:14px">
-    <div class="kv"><span class="k">Walid ka naam</span><span class="v">${esc(s.fatherName)}</span></div>
-    <div class="kv"><span class="k">Walid ka phone</span><span class="v">${esc(s.phone)}</span></div>
-    <div class="kv"><span class="k">Pata</span><span class="v">${esc(s.address)}</span></div>
-    <div class="kv"><span class="k">Dakhla tareekh</span><span class="v">${fmtDate(s.admissionDate)}</span></div>
-    <div class="kv"><span class="k">December 2026 fee</span><span class="v">${fee ? rs(fee.fee) + ' • ' + feeStatus(fee) + (fee.paid ? ' • Jama ' + rs(fee.paid) : '') : '—'}</span></div>
-    ${res ? (() => { const t = resultTotals(res); return `<div class="kv"><span class="k">Mid Term result</span><span class="v">${t.total}/${t.max} (${t.pct.toFixed(1)}%) • Grade ${t.grade}</span></div>`; })() : '<div class="kv"><span class="k">Mid Term result</span><span class="v">Abhi darj nahi</span></div>'}
+    <div class="kv"><span class="k">Father's name</span><span class="v">${esc(s.fatherName)}</span></div>
+    <div class="kv"><span class="k">Father's phone</span><span class="v">${esc(s.phone)}</span></div>
+    <div class="kv"><span class="k">Address</span><span class="v">${esc(s.address)}</span></div>
+    <div class="kv"><span class="k">Admission date</span><span class="v">${fmtDate(s.admissionDate)}</span></div>
+    <div class="kv"><span class="k">December 2026 fee</span><span class="v">${fee ? rs(fee.fee) + ' • ' + feeStatus(fee) + (fee.paid ? ' • Collected ' + rs(fee.paid) : '') : '—'}</span></div>
+    ${res ? (() => { const t = resultTotals(res); return `<div class="kv"><span class="k">Mid Term result</span><span class="v">${t.total}/${t.max} (${t.pct.toFixed(1)}%) • Grade ${t.grade}</span></div>`; })() : '<div class="kv"><span class="k">Mid Term result</span><span class="v">Not entered yet</span></div>'}
   </div>
   <div class="grid2" style="margin-top:14px">
-    <a class="btn btn-emerald" href="${waLink(s.phone, msg)}" target="_blank" rel="noopener">💬 WhatsApp Karein</a>
-    <button class="btn btn-gold" id="editStudentBtn" data-id="${s.id}">✏️ Edit Karein</button>
-    ${res ? `<button class="btn btn-ghost" id="printReportBtn" data-id="${s.id}">🖨️ Report Card Print Karein</button>` : ''}
-    <button class="btn btn-ghost" id="certBtn" data-id="${s.id}">🏅 Certificate Banayein</button>
+    <a class="btn btn-emerald" href="${waLink(s.phone, msg)}" target="_blank" rel="noopener">💬 WhatsApp</a>
+    <button class="btn btn-gold" id="editStudentBtn" data-id="${s.id}">✏️ Edit</button>
+    ${res ? `<button class="btn btn-ghost" id="printReportBtn" data-id="${s.id}">🖨️ Print Report Card</button>` : ''}
+    <button class="btn btn-ghost" id="certBtn" data-id="${s.id}">🏅 Create Certificate</button>
   </div>`;
 }
 
 function openStudentForm(editId){
   const s = editId ? studentById(editId) : null;
-  openSheet((s ? 'Talib Ilm Edit Karein' : 'Naya Talib Ilm Dakhil Karein'),
+  openSheet((s ? 'Edit Student' : 'Enrol New Student'),
     `<form id="studentForm">
-      <label class="field">Talib ilm ka naam<input type="text" name="name" required value="${esc(s ? s.name : '')}" placeholder="Masalan: Ahmed Raza" /></label>
+      <label class="field">Student's name<input type="text" name="name" required value="${esc(s ? s.name : '')}" placeholder="E.g. Ahmed Raza" /></label>
       <div class="form2">
-        <label class="field">Walid ka naam<input type="text" name="fatherName" required value="${esc(s ? s.fatherName : '')}" /></label>
+        <label class="field">Father's name<input type="text" name="fatherName" required value="${esc(s ? s.fatherName : '')}" /></label>
         <label class="field">Gender<select name="gender"><option ${s && s.gender==='Male' ? 'selected' : ''}>Male</option><option ${s && s.gender==='Female' ? 'selected' : ''}>Female</option></select></label>
         <label class="field">Class<select name="className">${CLASSES.map(c => `<option ${s && s.className===c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         <label class="field">Roll No<input type="text" name="rollNo" required value="${esc(s ? s.rollNo : '')}" placeholder="01" /></label>
-        <label class="field">Walid ka phone<input type="tel" name="phone" required value="${esc(s ? s.phone : '')}" placeholder="03xx-xxxxxxx" /></label>
-        <label class="field">Dakhla tareekh<input type="date" name="admissionDate" value="${esc(s ? s.admissionDate : todayISO())}" /></label>
+        <label class="field">Father's phone<input type="tel" name="phone" required value="${esc(s ? s.phone : '')}" placeholder="03xx-xxxxxxx" /></label>
+        <label class="field">Admission date<input type="date" name="admissionDate" value="${esc(s ? s.admissionDate : todayISO())}" /></label>
       </div>
-      <label class="field">Pata<textarea name="address" placeholder="Ghar ka pata">${esc(s ? s.address : '')}</textarea></label>
-      <button class="btn btn-gold btn-block" type="submit">${s ? 'Save Karein' : 'Dakhil Karein'}</button>
+      <label class="field">Address<textarea name="address" placeholder="Home address">${esc(s ? s.address : '')}</textarea></label>
+      <button class="btn btn-gold btn-block" type="submit">${s ? 'Save' : 'Enrol'}</button>
     </form>`);
   $('#studentForm').addEventListener('submit', e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const data = { name:fd.get('name').trim(), fatherName:fd.get('fatherName').trim(), gender:fd.get('gender'), className:fd.get('className'), rollNo:fd.get('rollNo').trim(), phone:fd.get('phone').trim(), address:fd.get('address').trim(), admissionDate:fd.get('admissionDate') || todayISO(), status:'Active' };
-    if (!data.name || !data.fatherName || !data.rollNo || !data.phone) { toast('Tamam zaroori fields bharein', true); return; }
-    if (s) { Object.assign(s, data); toast('Talib ilm update ho gaya'); }
+    if (!data.name || !data.fatherName || !data.rollNo || !data.phone) { toast('Please fill in all required fields', true); return; }
+    if (s) { Object.assign(s, data); toast('Student updated'); }
     else {
       const id = 'S' + String(DB.students.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4);
       DB.students.push({ id:id, ...data });
       DB.fees.push({ id:'F' + id, studentId:id, month:'2026-12', fee:FEE_BY_CLASS[data.className], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' });
       DB.attendance['2026-12-04'] = DB.attendance['2026-12-04'] || {};
-      toast('Naya talib ilm dakhil ho gaya');
+      toast('New student enrolled');
     }
     saveDB(); closeSheet(); render();
   });
 }
 
-/* ================= ROZANA HAZRI ================= */
+/* ================= DAILY ATTENDANCE ================= */
 function vAttendance(){
   const cls = F.attClass, date = F.attDate;
   const list = DB.students.filter(s => cls === 'All' || s.className === cls);
@@ -407,20 +407,20 @@ function vAttendance(){
   list.forEach(s => { const st = day[s.id] || 'P'; if (st==='P') p++; else if (st==='A') a++; else l++; });
   const absent = list.filter(s => (day[s.id] || 'P') === 'A');
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Rozana Hazri</h2><span class="sub">${fmtDate(date)}</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Daily Attendance</h2><span class="sub">${fmtDate(date)}</span></div>
   <div class="glass card-pad">
     <div class="searchbar" style="margin-bottom:0">
-      <select id="attClass" style="flex:1"><option value="All" ${cls==='All' ? 'selected' : ''}>Tamam Classes</option>${CLASSES.map(c => `<option ${cls===c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="attClass" style="flex:1"><option value="All" ${cls==='All' ? 'selected' : ''}>All Classes</option>${CLASSES.map(c => `<option ${cls===c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <input type="date" id="attDate" value="${esc(date)}" style="flex:1" />
     </div>
     <div class="sum-box">
-      <div class="cell"><b style="color:var(--green)">✅ ${p}</b><span>Hazir</span></div>
-      <div class="cell"><b style="color:var(--red)">❌ ${a}</b><span>Ghair Hazir</span></div>
+      <div class="cell"><b style="color:var(--green)">✅ ${p}</b><span>Present</span></div>
+      <div class="cell"><b style="color:var(--red)">❌ ${a}</b><span>Absent</span></div>
       <div class="cell"><b style="color:var(--amber)">🟡 ${l}</b><span>Leave</span></div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
-      <button class="btn btn-emerald btn-sm" id="markAllP">Sab Hazir Karein</button>
-      <button class="btn btn-ghost btn-sm" id="markAllA">Sab Ghair Hazir</button>
+      <button class="btn btn-emerald btn-sm" id="markAllP">Mark All Present</button>
+      <button class="btn btn-ghost btn-sm" id="markAllA">Mark All Absent</button>
     </div>
   </div>
   <div class="glass" style="margin-top:14px">
@@ -429,15 +429,15 @@ function vAttendance(){
         <div class="avatar" style="background:${avatarColor(s.name)}; width:40px; height:40px; font-size:13px">${initials(s.name)}</div>
         <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • Roll ${esc(s.rollNo)}</div></div>
         <div class="att3">
-          <button class="${st==='P' ? 'on-P' : ''}" data-att="${s.id}|P">Hazir</button>
-          <button class="${st==='A' ? 'on-A' : ''}" data-att="${s.id}|A">Ghair</button>
+          <button class="${st==='P' ? 'on-P' : ''}" data-att="${s.id}|P">Present</button>
+          <button class="${st==='A' ? 'on-A' : ''}" data-att="${s.id}|A">Absent</button>
           <button class="${st==='L' ? 'on-L' : ''}" data-att="${s.id}|L">Leave</button>
         </div>
-        ${st==='A' ? `<a class="btn btn-emerald btn-sm" href="${waLink(s.phone, 'Assalam-o-Alaikum, Sunrise School System, I-14 Islamabad se ittila hai ke aapka bacha ' + s.name + ' (' + s.className + ', Roll ' + s.rollNo + ') aaj ' + fmtDate(date) + ' ko school nahi aaya. Baraye meharbani school se rabta karein. Shukriya.')}" target="_blank" rel="noopener" title="Walid ko WhatsApp alert bhejein">📩</a>` : ''}
-      </div>`; }).join('') || '<div class="empty">Is class mein koi talib ilm nahi</div>'}
+        ${st==='A' ? `<a class="btn btn-emerald btn-sm" href="${waLink(s.phone, 'Hello, this is to inform you from Sunrise School System, I-14 Islamabad that your child ' + s.name + ' (' + s.className + ', Roll ' + s.rollNo + ') did not come to school today, ' + fmtDate(date) + '. Please contact the school. Thank you.')}" target="_blank" rel="noopener" title="Send a WhatsApp alert to the parent">📩</a>` : ''}
+      </div>`; }).join('') || '<div class="empty">No student in this class</div>'}
   </div>
-  ${absent.length ? `<div class="glass card-pad" style="margin-top:14px"><b>Ghair hazir talaba (${absent.length})</b><p style="color:var(--muted); margin:6px 0 12px">Har ghair hazir bache ke walid ko aik tap mein WhatsApp alert bhejein.</p>
-    <a class="btn btn-emerald btn-block" href="${waLink(absent[0].phone, 'Assalam-o-Alaikum, Sunrise School System se ittila hai ke aapka bacha ' + absent[0].name + ' aaj school nahi aaya. Baraye meharbani rabta karein.')}" target="_blank" rel="noopener">📩 Pehle ghair hazir walid ko alert bhejein</a></div>` : ''}`;
+  ${absent.length ? `<div class="glass card-pad" style="margin-top:14px"><b>Absent students (${absent.length})</b><p style="color:var(--muted); margin:6px 0 12px">Send a WhatsApp alert to each absent student's parent with one tap.</p>
+    <a class="btn btn-emerald btn-block" href="${waLink(absent[0].phone, 'Hello, this is to inform you from Sunrise School System that your child ' + absent[0].name + ' did not come to school today. Please contact us.')}" target="_blank" rel="noopener">📩 Send an alert to the first absent student's parent</a></div>` : ''}`;
 }
 
 function setAtt(id, st){
@@ -454,31 +454,31 @@ function vFees(){
   const mt = monthTotals(month);
   const rows = DB.fees.filter(f => f.month === month).map(f => ({ f:f, s:studentById(f.studentId) })).filter(r => r.s && (!q || r.s.name.toLowerCase().includes(q) || r.s.className.toLowerCase().includes(q) || r.s.rollNo.includes(q)));
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Fees — Challan</h2><span class="sub">Session 2026–2027</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Fees — Challans</h2><span class="sub">Session 2026–2027</span></div>
   <div class="stat-cards">
-    <div class="glass stat-card"><div class="k">Jama</div><div class="v">${rs(mt.collected)}</div></div>
-    <div class="glass stat-card"><div class="k">Baqi</div><div class="v">${rs(mt.due)}</div><div class="s">${mt.unpaid} challan baqi</div></div>
+    <div class="glass stat-card"><div class="k">Collected</div><div class="v">${rs(mt.collected)}</div></div>
+    <div class="glass stat-card"><div class="k">Due</div><div class="v">${rs(mt.due)}</div><div class="s">${mt.unpaid} challans pending</div></div>
   </div>
   <div class="searchbar" style="margin-top:14px">
     <select id="feeMonth" style="flex:0 0 170px">
       <option value="2026-12" ${month==='2026-12' ? 'selected' : ''}>December 2026</option>
       <option value="2026-11" ${month==='2026-11' ? 'selected' : ''}>November 2026</option>
     </select>
-    <input class="search-input" id="feeSearch" type="text" placeholder="Naam, class ya roll no…" value="${esc(F.feeQ)}" />
+    <input class="search-input" id="feeSearch" type="text" placeholder="Name, class or roll no…" value="${esc(F.feeQ)}" />
   </div>
   <div class="glass">
     ${rows.map(({f,s}) => { const st = feeStatus(f); const due = f.fee - f.paid;
       const pill = st === 'Paid' ? 'green' : st === 'Partial' ? 'amber' : 'red';
-      const reminder = `Assalam-o-Alaikum, Sunrise School System, I-14 Islamabad se fee reminder: ${s.name} (${s.className}, Roll ${s.rollNo}) ki December 2026 ki fee ${rs(f.fee)} mein se ${rs(due)} baqi hai. Baraye meharbani 10 December tak jama karwa dein. Shukriya.`;
+      const reminder = `Hello, fee reminder from Sunrise School System, I-14 Islamabad: of ${s.name}'s (${s.className}, Roll ${s.rollNo}) December 2026 fee of ${rs(f.fee)}, ${rs(due)} is still due. Please pay by 10 December. Thank you.`;
       return `<div class="row-item" style="flex-wrap:wrap">
         <div class="avatar" style="background:${avatarColor(s.name)}">${initials(s.name)}</div>
-        <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • Roll ${esc(s.rollNo)} • Fee ${rs(f.fee)} • ${f.receipt ? 'Receipt ' + esc(f.receipt) : 'Koi receipt nahi'}</div></div>
+        <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">${esc(s.className)} • Roll ${esc(s.rollNo)} • Fee ${rs(f.fee)} • ${f.receipt ? 'Receipt ' + esc(f.receipt) : 'No receipt'}</div></div>
         <span class="pill ${pill}">${st === 'Paid' ? 'Paid' : st === 'Partial' ? 'Partial' : 'Unpaid'}</span>
         <div style="display:flex; gap:8px; width:100%; margin-top:8px">
-          <button class="btn btn-gold btn-sm" style="flex:1" data-pay="${f.id}">💰 Payment Darj Karein</button>
-          ${due > 0 ? `<a class="btn btn-emerald btn-sm" style="flex:1" href="${waLink(s.phone, reminder)}" target="_blank" rel="noopener">📩 Reminder</a>` : `<span class="pill green" style="align-self:center">Jama ${rs(f.paid)}</span>`}
+          <button class="btn btn-gold btn-sm" style="flex:1" data-pay="${f.id}">💰 Record Payment</button>
+          ${due > 0 ? `<a class="btn btn-emerald btn-sm" style="flex:1" href="${waLink(s.phone, reminder)}" target="_blank" rel="noopener">📩 Reminder</a>` : `<span class="pill green" style="align-self:center">Paid ${rs(f.paid)}</span>`}
         </div>
-      </div>`; }).join('') || '<div class="empty"><span class="big">💰</span>Is mahine ka koi challan nahi</div>'}
+      </div>`; }).join('') || '<div class="empty"><span class="big">💰</span>No challan for this month</div>'}
   </div>`;
 }
 
@@ -486,27 +486,27 @@ function openPaymentForm(feeId){
   const f = DB.fees.find(x => x.id === feeId);
   const s = studentById(f.studentId);
   const due = f.fee - f.paid;
-  openSheet('Payment Darj Karein',
-    `<p class="sub">${esc(s.name)} • ${esc(s.className)} • Roll ${esc(s.rollNo)} — Fee ${rs(f.fee)}, Jama ${rs(f.paid)}, Baqi ${rs(due)}</p>
+  openSheet('Record Payment',
+    `<p class="sub">${esc(s.name)} • ${esc(s.className)} • Roll ${esc(s.rollNo)} — Fee ${rs(f.fee)}, Paid ${rs(f.paid)}, Due ${rs(due)}</p>
     <form id="payForm">
-      <label class="field">Raqam (Rs)<input type="number" name="amount" required min="1" max="${due}" value="${due}" /></label>
+      <label class="field">Amount (Rs)<input type="number" name="amount" required min="1" max="${due}" value="${due}" /></label>
       <label class="field">Tareeqa<select name="method"><option>JazzCash</option><option>Easypaisa</option><option>Bank</option><option>Cash</option></select></label>
-      <label class="field">Transaction Ref (optional)<input type="text" name="txnRef" placeholder="Masalan: TXN12345" /></label>
-      <label class="field">Tareekh<input type="date" name="paidOn" value="${todayISO()}" /></label>
-      <button class="btn btn-gold btn-block" type="submit">Payment Save Karein</button>
+      <label class="field">Transaction Ref (optional)<input type="text" name="txnRef" placeholder="E.g. TXN12345" /></label>
+      <label class="field">Date<input type="date" name="paidOn" value="${todayISO()}" /></label>
+      <button class="btn btn-gold btn-block" type="submit">Save Payment</button>
     </form>`);
   $('#payForm').addEventListener('submit', e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const amt = Number(fd.get('amount'));
-    if (!amt || amt <= 0 || amt > due) { toast('Raqam baqi raqam se zyada nahi ho sakti', true); return; }
+    if (!amt || amt <= 0 || amt > due) { toast('Amount cannot be more than the due amount', true); return; }
     if (!f.receipt) {
       const nums = DB.fees.map(x => x.receipt).filter(Boolean).map(r => Number(r.replace('REC-','')));
       f.receipt = 'REC-' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(5,'0');
     }
     f.paid += amt; f.method = fd.get('method'); f.txnRef = fd.get('txnRef').trim(); f.paidOn = fd.get('paidOn') || todayISO();
     saveDB(); closeSheet(); render();
-    toast('Payment save ho gayi — Receipt ' + f.receipt);
+    toast('Payment saved — Receipt ' + f.receipt);
   });
 }
 
@@ -515,49 +515,49 @@ function vResults(){
   const cls = F.resClass;
   const list = DB.students.filter(s => s.className === cls);
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Results — ${esc(DB.school.term)}</h2><span class="sub">Har subject 100 marks</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Results — ${esc(DB.school.term)}</h2><span class="sub">Each subject is out of 100 marks</span></div>
   <div class="glass card-pad">
-    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">Result Check Karein</h2><span class="sub">Class + Roll No</span></div>
+    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">Check Result</h2><span class="sub">Class + Roll No</span></div>
     <div class="searchbar" style="margin-bottom:0">
       <select id="resClass" style="flex:1">${CLASSES.map(c => `<option ${cls===c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <input type="text" id="resRoll" placeholder="Roll No (masalan 01)" value="${esc(F.resRoll)}" style="flex:1" />
-      <button class="btn btn-gold" id="resCheckBtn">Check Karein</button>
+      <input type="text" id="resRoll" placeholder="Roll No (e.g. 01)" value="${esc(F.resRoll)}" style="flex:1" />
+      <button class="btn btn-gold" id="resCheckBtn">Check</button>
     </div>
     <div id="resCheckOut" style="margin-top:12px"></div>
   </div>
-  <div class="sec-head"><h2>${esc(cls)} — Marks</h2><span class="sub">${list.length} talaba</span></div>
+  <div class="sec-head"><h2>${esc(cls)} — Marks</h2><span class="sub">${list.length} students</span></div>
   <div class="glass">
     ${list.map(s => { const r = DB.results.find(x => x.studentId === s.id);
       const t = r ? resultTotals(r) : null;
       return `<div class="row-item">
         <div class="avatar" style="background:${avatarColor(s.name)}">${initials(s.name)}</div>
-        <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">Roll ${esc(s.rollNo)} • ${t ? t.total + '/' + t.max + ' (' + t.pct.toFixed(1) + '%) • Grade ' + t.grade : 'Result darj nahi'}</div></div>
-        <button class="btn btn-ghost btn-sm" data-marks="${s.id}">${t ? 'Edit Marks' : 'Marks Darj Karein'}</button>
+        <div class="grow"><div class="nm">${esc(s.name)}</div><div class="meta">Roll ${esc(s.rollNo)} • ${t ? t.total + '/' + t.max + ' (' + t.pct.toFixed(1) + '%) • Grade ' + t.grade : 'Result not entered'}</div></div>
+        <button class="btn btn-ghost btn-sm" data-marks="${s.id}">${t ? 'Edit Marks' : 'Enter Marks'}</button>
         ${t ? `<button class="btn btn-gold btn-sm" data-report="${s.id}">Report Card</button>` : ''}
-      </div>`; }).join('') || '<div class="empty">Is class mein koi talib ilm nahi</div>'}
+      </div>`; }).join('') || '<div class="empty">No student in this class</div>'}
   </div>
-  <p style="color:var(--muted); font-size:13px; margin-top:12px">Grade: A+ 90%+, A 80%+, B 70%+, C 60%+, warna F.</p>`;
+  <p style="color:var(--muted); font-size:13px; margin-top:12px">Grades: A+ 90%+, A 80%+, B 70%+, C 60%+, otherwise F.</p>`;
 }
 
 function openMarksForm(studentId){
   const s = studentById(studentId);
   const existing = DB.results.find(r => r.studentId === studentId);
   const subs = subjectsFor(s.className);
-  openSheet('Marks Darj Karein — ' + s.name,
-    `<p class="sub">${esc(s.className)} • Roll ${esc(s.rollNo)} • ${esc(DB.school.term)} • Har subject 100 marks</p>
+  openSheet('Enter Marks — ' + s.name,
+    `<p class="sub">${esc(s.className)} • Roll ${esc(s.rollNo)} • ${esc(DB.school.term)} • Each subject is out of 100 marks</p>
     <form id="marksForm"><div class="marks-grid">
       ${subs.map(sub => `<label class="field">${esc(sub)}<input type="number" name="${esc(sub)}" min="0" max="100" required value="${existing ? (existing.subjects[sub] ?? '') : ''}" placeholder="0–100" /></label>`).join('')}
-    </div><button class="btn btn-gold btn-block" type="submit">Result Save Karein</button></form>`);
+    </div><button class="btn btn-gold btn-block" type="submit">Save Result</button></form>`);
   $('#marksForm').addEventListener('submit', e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const subjects = {};
-    for (const sub of subs) { const v = Number(fd.get(sub)); if (isNaN(v) || v < 0 || v > 100) { toast(sub + ' ke marks 0–100 honay chahiye', true); return; } subjects[sub] = v; }
+    for (const sub of subs) { const v = Number(fd.get(sub)); if (isNaN(v) || v < 0 || v > 100) { toast(sub + ' marks must be between 0 and 100', true); return; } subjects[sub] = v; }
     if (existing) existing.subjects = subjects;
     else DB.results.push({ id:'R' + String(DB.results.length + 1).padStart(2,'0') + '-' + Date.now().toString().slice(-4), studentId:studentId, term:DB.school.term, subjects:subjects });
     saveDB(); closeSheet(); render();
     const t = resultTotals({ subjects:subjects });
-    toast('Result save ho gaya — ' + t.pct.toFixed(1) + '% • Grade ' + t.grade);
+    toast('Result saved — ' + t.pct.toFixed(1) + '% • Grade ' + t.grade);
   });
 }
 
@@ -570,8 +570,8 @@ function reportCardHTML(studentId){
   return `<div class="doc">
     <div class="doc-head"><h2>Sunrise School System</h2><p>I-14, Islamabad • Principal: Nouman Asif • Session 2026–2027</p></div>
     <h3 class="doctitle">Report Card — ${esc(r.term)}</h3>
-    <table><tr><td><b>Naam:</b> ${esc(s.name)}</td><td><b>Class:</b> ${esc(s.className)}</td></tr>
-    <tr><td><b>Walid:</b> ${esc(s.fatherName)}</td><td><b>Roll No:</b> ${esc(s.rollNo)}</td></tr></table>
+    <table><tr><td><b>Name:</b> ${esc(s.name)}</td><td><b>Class:</b> ${esc(s.className)}</td></tr>
+    <tr><td><b>Father:</b> ${esc(s.fatherName)}</td><td><b>Roll No:</b> ${esc(s.rollNo)}</td></tr></table>
     <table><tr><th>Subject</th><th>Total Marks</th><th>Marks</th><th>Grade</th></tr>${rows}
     <tr><td><b>Total</b></td><td><b>${t.max}</b></td><td><b>${t.total}</b></td><td><b>${t.grade}</b></td></tr></table>
     <p><b>Percentage:</b> ${t.pct.toFixed(1)}% &nbsp; • &nbsp; <b>Grade:</b> ${t.grade} &nbsp; • &nbsp; <b>Result:</b> ${t.grade === 'F' ? 'Fail' : 'Pass'}</p>
@@ -583,48 +583,48 @@ function checkResult(cls, roll){
   const s = DB.students.find(x => x.className === cls && x.rollNo === String(roll).trim().padStart(2,'0'));
   const out = $('#resCheckOut') || $('#webResOut');
   if (!out) return;
-  if (!s) { out.innerHTML = '<div class="empty">Is class aur roll number ka koi talib ilm nahi mila</div>'; return; }
+  if (!s) { out.innerHTML = '<div class="empty">No student found for this class and roll number</div>'; return; }
   const r = DB.results.find(x => x.studentId === s.id);
-  if (!r) { out.innerHTML = '<div class="empty">' + esc(s.name) + ' (' + esc(cls) + ', Roll ' + esc(s.rollNo) + ') ka result abhi darj nahi hua.</div>'; return; }
+  if (!r) { out.innerHTML = '<div class="empty">' + esc(s.name) + ' (' + esc(cls) + ', Roll ' + esc(s.rollNo) + ') — result not entered yet.</div>'; return; }
   const t = resultTotals(r);
-  out.innerHTML = `<div class="glass card-pad"><b>${esc(s.name)}</b> • ${esc(cls)} • Roll ${esc(s.rollNo)}<br/>Total: <b>${t.total}/${t.max}</b> • Percentage: <b>${t.pct.toFixed(1)}%</b> • Grade: <b>${t.grade}</b><div style="margin-top:12px"><button class="btn btn-gold btn-sm" data-report="${s.id}">Report Card Dekhein / Print Karein</button></div></div>`;
+  out.innerHTML = `<div class="glass card-pad"><b>${esc(s.name)}</b> • ${esc(cls)} • Roll ${esc(s.rollNo)}<br/>Total: <b>${t.total}/${t.max}</b> • Percentage: <b>${t.pct.toFixed(1)}%</b> • Grade: <b>${t.grade}</b><div style="margin-top:12px"><button class="btn btn-gold btn-sm" data-report="${s.id}">View / Print Report Card</button></div></div>`;
 }
 
-/* ================= DAKHLA ================= */
+/* ================= ADMISSIONS ================= */
 function vAdmissions(){
   const list = DB.admissions.filter(a => F.admStatus === 'All' || a.status === F.admStatus);
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Dakhla — Applications (${DB.admissions.length})</h2><span class="sub">Session 2026–2027</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Admissions — Applications (${DB.admissions.length})</h2><span class="sub">Session 2026–2027</span></div>
   <div class="glass card-pad">
-    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">Naya Dakhla Form</h2><span class="sub">Application No auto banay ga</span></div>
+    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">New Admission Form</h2><span class="sub">Application No. will be generated automatically</span></div>
     <form id="admForm">
       <div class="form2">
-        <label class="field">Bache ka naam<input type="text" name="studentName" required placeholder="Masalan: Emaan Fatima" /></label>
-        <label class="field">Walid ka naam<input type="text" name="fatherName" required /></label>
+        <label class="field">Child's name<input type="text" name="studentName" required placeholder="E.g. Emaan Fatima" /></label>
+        <label class="field">Father's name<input type="text" name="fatherName" required /></label>
         <label class="field">Gender<select name="gender"><option>Male</option><option>Female</option></select></label>
-        <label class="field">Class (dakhla chahiye)<select name="classApplied">${CLASSES.map(c => `<option>${c}</option>`).join('')}</select></label>
-        <label class="field">Walid ka phone<input type="tel" name="phone" required placeholder="03xx-xxxxxxx" /></label>
-        <label class="field">Pichla school<input type="text" name="prevSchool" placeholder="Agar hai to" /></label>
+        <label class="field">Class (applying for)<select name="classApplied">${CLASSES.map(c => `<option>${c}</option>`).join('')}</select></label>
+        <label class="field">Father's phone<input type="tel" name="phone" required placeholder="03xx-xxxxxxx" /></label>
+        <label class="field">Previous school<input type="text" name="prevSchool" placeholder="If any" /></label>
       </div>
-      <label class="field">Pata<textarea name="address" placeholder="Ghar ka pata"></textarea></label>
-      <button class="btn btn-gold btn-block" type="submit">Application Jama Karein</button>
+      <label class="field">Address<textarea name="address" placeholder="Home address"></textarea></label>
+      <button class="btn btn-gold btn-block" type="submit">Submit Application</button>
     </form>
   </div>
   <div class="sec-head"><h2>Applications</h2>
-    <select id="admStatus" style="max-width:170px"><option value="All">Tamam</option>${['Pending','Approved','Enrolled','Rejected'].map(x => `<option ${F.admStatus===x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <select id="admStatus" style="max-width:170px"><option value="All">All</option>${['Pending','Approved','Enrolled','Rejected'].map(x => `<option ${F.admStatus===x ? 'selected' : ''}>${x}</option>`).join('')}</select>
   </div>
   <div class="glass">
     ${list.map(a => { const pill = a.status === 'Approved' || a.status === 'Enrolled' ? 'green' : a.status === 'Pending' ? 'amber' : 'red';
       return `<div class="row-item" style="flex-wrap:wrap">
         <div class="avatar" style="background:#7a5a1f">📝</div>
-        <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Walid: ${esc(a.fatherName)} • ${esc(a.phone)} • ${fmtDate(a.date)}</div></div>
+        <div class="grow"><div class="nm">${esc(a.studentName)}</div><div class="meta">${esc(a.appNo)} • ${esc(a.classApplied)} • Father: ${esc(a.fatherName)} • ${esc(a.phone)} • ${fmtDate(a.date)}</div></div>
         <span class="pill ${pill}">${esc(a.status)}</span>
         <div style="display:flex; gap:8px; width:100%; margin-top:8px">
-          <button class="btn btn-ghost btn-sm" style="flex:1" data-open-admission="${a.id}">Tafseel</button>
-          ${a.status === 'Pending' || a.status === 'Approved' ? `<button class="btn btn-emerald btn-sm" style="flex:1" data-approve-adm="${a.id}">✅ Approve Karein</button>` : ''}
-          ${a.status === 'Pending' ? `<button class="btn btn-ghost btn-sm" style="flex:1" data-reject-adm="${a.id}">❌ Reject Karein</button>` : ''}
+          <button class="btn btn-ghost btn-sm" style="flex:1" data-open-admission="${a.id}">Details</button>
+          ${a.status === 'Pending' || a.status === 'Approved' ? `<button class="btn btn-emerald btn-sm" style="flex:1" data-approve-adm="${a.id}">✅ Approve</button>` : ''}
+          ${a.status === 'Pending' ? `<button class="btn btn-ghost btn-sm" style="flex:1" data-reject-adm="${a.id}">❌ Reject</button>` : ''}
         </div>
-      </div>`; }).join('') || '<div class="empty">Koi application nahi</div>'}
+      </div>`; }).join('') || '<div class="empty">No applications</div>'}
   </div>`;
 }
 
@@ -632,17 +632,17 @@ function openAdmissionDetail(id){
   const a = DB.admissions.find(x => x.id === id);
   if (!a) return;
   openSheet('Application ' + a.appNo,
-    `<div class="kv"><span class="k">Bache ka naam</span><span class="v">${esc(a.studentName)}</span></div>
-    <div class="kv"><span class="k">Walid</span><span class="v">${esc(a.fatherName)}</span></div>
+    `<div class="kv"><span class="k">Child's name</span><span class="v">${esc(a.studentName)}</span></div>
+    <div class="kv"><span class="k">Father</span><span class="v">${esc(a.fatherName)}</span></div>
     <div class="kv"><span class="k">Gender</span><span class="v">${esc(a.gender)}</span></div>
     <div class="kv"><span class="k">Class</span><span class="v">${esc(a.classApplied)}</span></div>
     <div class="kv"><span class="k">Phone</span><span class="v">${esc(a.phone)}</span></div>
-    <div class="kv"><span class="k">Pichla school</span><span class="v">${esc(a.prevSchool)}</span></div>
-    <div class="kv"><span class="k">Pata</span><span class="v">${esc(a.address)}</span></div>
+    <div class="kv"><span class="k">Previous school</span><span class="v">${esc(a.prevSchool)}</span></div>
+    <div class="kv"><span class="k">Address</span><span class="v">${esc(a.address)}</span></div>
     <div class="kv"><span class="k">Status</span><span class="v">${esc(a.status)}</span></div>
     <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap">
-      ${a.status === 'Pending' || a.status === 'Approved' ? `<button class="btn btn-emerald" data-approve-adm="${a.id}">✅ Approve — Talib Ilm Banayein</button>` : ''}
-      <a class="btn btn-ghost" href="${waLink(a.phone, 'Assalam-o-Alaikum, Sunrise School System, I-14 Islamabad se ittila hai ke ' + a.studentName + ' ki dakhla application ' + a.appNo + ' ki status: ' + a.status + ' hai. Shukriya.')}" target="_blank" rel="noopener">💬 WhatsApp</a>
+      ${a.status === 'Pending' || a.status === 'Approved' ? `<button class="btn btn-emerald" data-approve-adm="${a.id}">✅ Approve — Enrol as Student</button>` : ''}
+      <a class="btn btn-ghost" href="${waLink(a.phone, 'Hello, this is to inform you from Sunrise School System, I-14 Islamabad that the admission application ' + a.appNo + ' for ' + a.studentName + ' is: ' + a.status + '. Thank you.')}" target="_blank" rel="noopener">💬 WhatsApp</a>
     </div>`);
 }
 
@@ -656,21 +656,21 @@ function approveAdmission(id){
   DB.students.push({ id:nid, name:a.studentName, fatherName:a.fatherName, gender:a.gender, className:a.classApplied, rollNo:nextRoll, phone:a.phone, address:a.address, admissionDate:todayISO(), status:'Active' });
   DB.fees.push({ id:'F' + nid, studentId:nid, month:'2026-12', fee:FEE_BY_CLASS[a.classApplied], paid:0, receipt:null, method:null, paidOn:null, txnRef:'' });
   saveDB(); closeSheet(); render();
-  toast(a.studentName + ' enroll ho gaya — ' + a.classApplied + ', Roll ' + nextRoll);
+  toast(a.studentName + ' enrolled — ' + a.classApplied + ', Roll ' + nextRoll);
 }
 
 /* ================= NOTICES ================= */
 function vNotices(){
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Notices (${DB.notices.length})</h2><span class="sub">School ki khabrein</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Notices (${DB.notices.length})</h2><span class="sub">School news</span></div>
   <div class="glass card-pad">
-    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">Naya Notice</h2></div>
+    <div class="sec-head" style="margin:0 0 12px"><h2 style="font-size:17px">New Notice</h2></div>
     <form id="noticeForm">
-      <label class="field">Title<input type="text" name="title" required placeholder="Notice ka title" /></label>
-      <label class="field">Tafseel<textarea name="body" required placeholder="Notice ki tafseel likhein…"></textarea></label>
+      <label class="field">Title<input type="text" name="title" required placeholder="Notice title" /></label>
+      <label class="field">Details<textarea name="body" required placeholder="Write the notice details…"></textarea></label>
       <div class="searchbar" style="margin-bottom:0">
         <select name="audience" style="flex:1"><option>All</option><option>Parents</option><option>Teachers</option></select>
-        <button class="btn btn-gold" type="submit">Notice Lagayein</button>
+        <button class="btn btn-gold" type="submit">Post Notice</button>
       </div>
     </form>
   </div>
@@ -679,18 +679,18 @@ function vNotices(){
   </div>`;
 }
 
-/* ================= ASATZA ================= */
+/* ================= TEACHERS ================= */
 function vTeachers(){
   const isPrincipal = mode === 'Principal';
   return `
-  <div class="sec-head" style="margin-top:0"><h2>Asatza (${DB.teachers.length})</h2><span class="sub">${isPrincipal ? 'Principal mode — salary nazar aa rahi hai' : 'Teacher mode — salary chhupi hui hai'}</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>Teachers (${DB.teachers.length})</h2><span class="sub">${isPrincipal ? 'Principal mode — salary is visible' : 'Teacher mode — salary is hidden'}</span></div>
   <div class="glass">
     ${DB.teachers.map(t => `<div class="row-item" style="flex-wrap:wrap">
       <div class="avatar" style="background:${avatarColor(t.name)}">${initials(t.name)}</div>
       <div class="grow"><div class="nm">${esc(t.name)}</div><div class="meta">${esc(t.subject)} • ${esc(t.classAssigned)} • ${esc(t.qualification)}</div>
       <div class="meta">📞 ${esc(t.phone)} • Joining: ${fmtDate(t.joiningDate)}</div></div>
-      <span class="pill gold">${isPrincipal ? rs(t.salary) + ' / mahina' : 'Salary — Principal mode mein'}</span>
-      <div style="width:100%; margin-top:6px"><a class="btn btn-emerald btn-sm" href="${waLink(t.phone, 'Assalam-o-Alaikum ' + t.name + ', Sunrise School System se ittila hai.')}" target="_blank" rel="noopener">💬 WhatsApp</a></div>
+      <span class="pill gold">${isPrincipal ? rs(t.salary) + ' / month' : 'Salary — visible in Principal mode'}</span>
+      <div style="width:100%; margin-top:6px"><a class="btn btn-emerald btn-sm" href="${waLink(t.phone, 'Hello ' + t.name + ', this is a message from Sunrise School System.')}" target="_blank" rel="noopener">💬 WhatsApp</a></div>
     </div>`).join('')}
   </div>`;
 }
@@ -701,11 +701,11 @@ function certHTML(kind, s){
   return `<div class="doc">
     <div class="doc-head"><h2>Sunrise School System</h2><p>I-14, Islamabad • Principal: Nouman Asif • Session 2026–2027</p></div>
     <h3 class="doctitle">${isChar ? 'Character Certificate' : 'Leaving Certificate'}</h3>
-    <p>Ye tasdeeq ki jati hai ke <b>${esc(s.name)}</b> ${s.gender === 'Female' ? 'bint' : 'walid'} <b>${esc(s.fatherName)}</b>, ${esc(s.className)} (Roll No ${esc(s.rollNo)}) ${isChar ? 'hamare school ka talib ilm hai' : 'hamare school se farigh ho raha hai'}.</p>
+    <p>This is to certify that <b>${esc(s.name)}</b> ${s.gender === 'Female' ? 'daughter' : 'son'} <b>${esc(s.fatherName)}</b>, ${esc(s.className)} (Roll No ${esc(s.rollNo)}) ${isChar ? 'is a student of our school' : 'is leaving our school'}.</p>
     ${isChar
-      ? `<p>School mein is ke douran is ka ikhlaq aur bartao behtareen raha. Ye certificate is ki darkhwast par jari kiya ja raha hai.</p>`
-      : `<p>Dakhla tareekh: ${fmtDate(s.admissionDate)} • Pata: ${esc(s.address)} • School chhorne ki tareekh: ${fmtDate(todayISO())}.</p>`}
-    <p>Tareekh: ${fmtDate(todayISO())}</p>
+      ? `<p>During their time at the school, their conduct and behaviour remained excellent. This certificate is issued on their request.</p>`
+      : `<p>Admission date: ${fmtDate(s.admissionDate)} • Address: ${esc(s.address)} • Date of leaving: ${fmtDate(todayISO())}.</p>`}
+    <p>Date: ${fmtDate(todayISO())}</p>
     <div class="sig"><div>Class Teacher</div><div>Principal<br/>Nouman Asif</div></div>
   </div>`;
 }
@@ -714,13 +714,13 @@ function vCertificates(){
   return `
   <div class="sec-head" style="margin-top:0"><h2>Certificates</h2><span class="sub">Printable</span></div>
   <div class="glass card-pad">
-    <label class="field">Talib ilm chunein
-      <select id="certStudent"><option value="">— Chunein —</option>${DB.students.map(x => `<option value="${x.id}" ${certStudentId===x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.className)} (Roll ${esc(x.rollNo)})</option>`).join('')}</select>
+    <label class="field">Select a student
+      <select id="certStudent"><option value="">— Select —</option>${DB.students.map(x => `<option value="${x.id}" ${certStudentId===x.id ? 'selected' : ''}>${esc(x.name)} — ${esc(x.className)} (Roll ${esc(x.rollNo)})</option>`).join('')}</select>
     </label>
     ${s ? `<div style="display:flex; gap:8px; flex-wrap:wrap">
       <button class="btn btn-gold" id="charCertBtn">🏅 Character Certificate</button>
       <button class="btn btn-emerald" id="leaveCertBtn">📜 Leaving Certificate</button>
-    </div><div id="certOut" style="margin-top:16px"></div>` : '<p style="color:var(--muted)">Pehle talib ilm chunein, phir certificate banayein.</p>'}
+    </div><div id="certOut" style="margin-top:16px"></div>` : '<p style="color:var(--muted)">Select a student first, then create a certificate.</p>'}
   </div>`;
 }
 
@@ -730,53 +730,53 @@ function vWebsite(){
   const tabs = [['home','Home'],['about','About'],['academics','Academics'],['admissions','Admissions'],['contact','Contact'],['result','Result Check']];
   let body = '';
   if (tab === 'home') body = `
-    <div class="web-hero"><h1>Sunrise School System</h1><p>☀️ Roshan mustaqbil ki taraf — I-14, Islamabad</p><p>Nursery se Class 10 tak • Session 2026–2027 • Mid Term Exam 2026</p>
+    <div class="web-hero"><h1>Sunrise School System</h1><p>☀️ Towards a bright future — I-14, Islamabad</p><p>Nursery to Class 10 • Session 2026–2027 • Mid Term Exam 2026</p>
     <div style="margin-top:16px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap">
-      <button class="btn btn-gold" data-webtab="admissions">Dakhla Lein</button>
-      <button class="btn btn-ghost" data-webtab="result" style="color:#f2ecd9; border-color:rgba(255,255,255,.4)">Result Check Karein</button>
+      <button class="btn btn-gold" data-webtab="admissions">Apply for Admission</button>
+      <button class="btn btn-ghost" data-webtab="result" style="color:#f2ecd9; border-color:rgba(255,255,255,.4)">Check Result</button>
     </div></div>
     <div class="stat-cards" style="margin-top:14px">
-      <div class="glass stat-card"><div class="k">Talaba</div><div class="v">${DB.students.length}</div></div>
-      <div class="glass stat-card"><div class="k">Asatza</div><div class="v">${DB.teachers.length}</div></div>
+      <div class="glass stat-card"><div class="k">Students</div><div class="v">${DB.students.length}</div></div>
+      <div class="glass stat-card"><div class="k">Teachers</div><div class="v">${DB.teachers.length}</div></div>
       <div class="glass stat-card"><div class="k">Classes</div><div class="v">${CLASSES.length}</div></div>
       <div class="glass stat-card"><div class="k">Session</div><div class="v" style="font-size:20px">2026–27</div></div>
     </div>
-    <div class="sec-head"><h2>Taza Notices</h2></div>
+    <div class="sec-head"><h2>Latest Notices</h2></div>
     <div class="glass">${DB.notices.slice(0,3).map(n => `<div class="notice-item"><h4>${esc(n.title)}</h4><p>${esc(n.body)}</p><div class="meta">${fmtDate(n.date)}</div></div>`).join('')}</div>`;
   else if (tab === 'about') body = `
-    <div class="glass card-pad"><h2 style="margin-top:0">Hamare Baray Mein</h2>
-    <p>Sunrise School System, I-14 Islamabad mein waqeh aik behtareen taleemi idara hai. Hamara maqsad har bache ko achhi taleem, achha ikhlaq aur roshan mustaqbil dena hai.</p>
+    <div class="glass card-pad"><h2 style="margin-top:0">About Us</h2>
+    <p>Sunrise School System is an excellent educational institution located in I-14, Islamabad. Our aim is to give every child a good education, good character and a bright future.</p>
     <div class="kv"><span class="k">Principal</span><span class="v">Nouman Asif</span></div>
-    <div class="kv"><span class="k">Pata</span><span class="v">I-14, Islamabad</span></div>
+    <div class="kv"><span class="k">Address</span><span class="v">I-14, Islamabad</span></div>
     <div class="kv"><span class="k">Session</span><span class="v">2026–2027</span></div>
     <div class="kv"><span class="k">Classes</span><span class="v">Nursery – Class 10</span></div>
     <div class="kv"><span class="k">Term</span><span class="v">Mid Term Exam 2026</span></div></div>`;
   else if (tab === 'academics') body = `
-    <div class="glass card-pad"><h2 style="margin-top:0">Academics</h2><p>Nursery se Class 10 tak — English, Urdu, Maths, Science, Islamiat aur Pakistan Studies.</p></div>
+    <div class="glass card-pad"><h2 style="margin-top:0">Academics</h2><p>From Nursery to Class 10 — English, Urdu, Maths, Science, Islamiyat and Pakistan Studies.</p></div>
     <div class="glass" style="margin-top:14px">${CLASSES.map(c => { const n = DB.students.filter(s => s.className === c).length; const t = DB.teachers.find(x => x.classAssigned === c) || DB.teachers.find(x => x.classAssigned.includes(c));
-      return `<div class="row-item"><div class="avatar" style="background:#1d7a52">📚</div><div class="grow"><div class="nm">${esc(c)}</div><div class="meta">${n} talaba • ${t ? esc(t.name) + ' (' + esc(t.subject) + ')' : 'Class teacher'}</div></div></div>`; }).join('')}</div>`;
+      return `<div class="row-item"><div class="avatar" style="background:#1d7a52">📚</div><div class="grow"><div class="nm">${esc(c)}</div><div class="meta">${n} students • ${t ? esc(t.name) + ' (' + esc(t.subject) + ')' : 'Class teacher'}</div></div></div>`; }).join('')}</div>`;
   else if (tab === 'admissions') body = `
-    <div class="glass card-pad"><h2 style="margin-top:0">Dakhla — Session 2026–2027</h2>
-    <p>Dakhle jari hain! Nursery se Class 10 tak dakhla lein. Form bharein — Application No. foran mil jaye ga.</p>
-    <button class="btn btn-gold btn-block" data-nav="admissions">Dakhla Form Bharein</button>
+    <div class="glass card-pad"><h2 style="margin-top:0">Admissions — Session 2026–2027</h2>
+    <p>Admissions are open! Apply for Nursery to Class 10. Fill in the form — you will get an Application No. right away.</p>
+    <button class="btn btn-gold btn-block" data-nav="admissions">Fill Admission Form</button>
     <div class="kv" style="margin-top:14px"><span class="k">School</span><span class="v">I-14, Islamabad</span></div>
     <div class="kv"><span class="k">Principal</span><span class="v">Nouman Asif</span></div>
-    <div class="kv"><span class="k">Ab tak applications</span><span class="v">${DB.admissions.length}</span></div></div>`;
+    <div class="kv"><span class="k">Applications so far</span><span class="v">${DB.admissions.length}</span></div></div>`;
   else if (tab === 'contact') body = `
-    <div class="glass card-pad"><h2 style="margin-top:0">Rabta Karein</h2>
+    <div class="glass card-pad"><h2 style="margin-top:0">Contact Us</h2>
     <div class="kv"><span class="k">School</span><span class="v">Sunrise School System</span></div>
-    <div class="kv"><span class="k">Pata</span><span class="v">I-14, Islamabad</span></div>
+    <div class="kv"><span class="k">Address</span><span class="v">I-14, Islamabad</span></div>
     <div class="kv"><span class="k">Principal</span><span class="v">Nouman Asif</span></div>
     <div class="kv"><span class="k">Session</span><span class="v">2026–2027</span></div>
-    <p style="color:var(--muted)">School timings: Subah 8:30 – Dopahar 1:30 (sardiyon ki timings). Dakhla ya fee ke baray mein school office se rabta karein.</p>
-    <a class="btn btn-emerald btn-block" href="${waLink('03001234567', 'Assalam-o-Alaikum, Sunrise School System se rabta karna hai.')}" target="_blank" rel="noopener">💬 WhatsApp par Rabta Karein</a></div>`;
+    <p style="color:var(--muted)">School timings: 8:30 AM – 1:30 PM (winter timings). For admissions or fees, please contact the school office.</p>
+    <a class="btn btn-emerald btn-block" href="${waLink('03001234567', 'Hello, I would like to contact Sunrise School System.')}" target="_blank" rel="noopener">💬 Contact on WhatsApp</a></div>`;
   else body = `
     <div class="glass card-pad"><h2 style="margin-top:0">Result Check — Mid Term Exam 2026</h2>
-    <p style="color:var(--muted)">Apni class aur roll number se result check karein.</p>
+    <p style="color:var(--muted)">Check your result using your class and roll number.</p>
     <div class="searchbar" style="margin-bottom:0">
       <select id="webClass" style="flex:1">${CLASSES.map(c => `<option ${F.webClass===c ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <input type="text" id="webRoll" placeholder="Roll No" value="${esc(F.webRoll)}" style="flex:1" />
-      <button class="btn btn-gold" id="webCheckBtn">Check Karein</button>
+      <button class="btn btn-gold" id="webCheckBtn">Check</button>
     </div><div id="webResOut" style="margin-top:12px"></div></div>`;
   return `
   <div class="sec-head" style="margin-top:0"><h2>School Website</h2><span class="sub">Sunrise School System • I-14, Islamabad</span></div>
@@ -787,25 +787,25 @@ function vWebsite(){
 /* ================= MORE / SETTINGS ================= */
 function vMore(){
   return `
-  <div class="sec-head" style="margin-top:0"><h2>More</h2><span class="sub">Tamam sections</span></div>
+  <div class="sec-head" style="margin-top:0"><h2>More</h2><span class="sub">All sections</span></div>
   <div class="more-grid">
-    ${NAV.filter(n => !TABS.includes(n.id) && n.id !== 'more').map(n => `<button class="glass more-tile" data-nav="${n.id}"><span class="tic">${n.icon}</span><b>${n.label}</b><span>Kholein</span></button>`).join('')}
+    ${NAV.filter(n => !TABS.includes(n.id) && n.id !== 'more').map(n => `<button class="glass more-tile" data-nav="${n.id}"><span class="tic">${n.icon}</span><b>${n.label}</b><span>Open</span></button>`).join('')}
   </div>
-  <div class="sec-head"><h2>Settings</h2><span class="sub">School ki maloomat</span></div>
+  <div class="sec-head"><h2>Settings</h2><span class="sub">School information</span></div>
   <div class="glass card-pad">
     <div class="kv"><span class="k">School</span><span class="v">${esc(DB.school.name)}</span></div>
-    <div class="kv"><span class="k">Pata</span><span class="v">${esc(DB.school.address)}</span></div>
+    <div class="kv"><span class="k">Address</span><span class="v">${esc(DB.school.address)}</span></div>
     <div class="kv"><span class="k">Principal</span><span class="v">${esc(DB.school.principal)}</span></div>
     <div class="kv"><span class="k">Session</span><span class="v">${esc(DB.school.session)}</span></div>
     <div class="kv"><span class="k">Term</span><span class="v">${esc(DB.school.term)}</span></div>
     <div class="kv"><span class="k">Mode</span><span class="v">${esc(mode)}</span></div>
-    <div class="kv"><span class="k">Data</span><span class="v">Is browser mein save (localStorage)</span></div>
+    <div class="kv"><span class="k">Data</span><span class="v">Saved in this browser (localStorage)</span></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:16px">
-      <button class="btn btn-ghost" id="modeToggleBtn">Mode Badlein (${mode === 'Principal' ? 'Teacher' : 'Principal'})</button>
-      <button class="btn btn-ghost" id="themeToggleBtn">Theme Badlein</button>
-      <button class="btn btn-ghost" id="resetBtn" style="border-color:var(--red); color:var(--red-fg)">🔄 Demo Data Reset Karein</button>
+      <button class="btn btn-ghost" id="modeToggleBtn">Switch Mode (${mode === 'Principal' ? 'Teacher' : 'Principal'})</button>
+      <button class="btn btn-ghost" id="themeToggleBtn">Switch Theme</button>
+      <button class="btn btn-ghost" id="resetBtn" style="border-color:var(--red); color:var(--red-fg)">🔄 Reset Demo Data</button>
     </div>
-    <p style="color:var(--muted); font-size:13px; margin-top:12px">Demo data reset se tamam tabdeeliyan khatam ho jayein gi aur shuru wala seed data wapas aa jaye ga.</p>
+    <p style="color:var(--muted); font-size:13px; margin-top:12px">Resetting the demo data will remove all changes and restore the original seed data.</p>
   </div>`;
 }
 
@@ -817,12 +817,12 @@ function openSheet(title, html){
 function closeSheet(){ $('#sheet').classList.remove('open'); $('#sheetBack').classList.remove('open'); }
 function printDoc(html){
   const root = $('#printRoot');
-  root.innerHTML = html + '<div class="no-print" style="text-align:center; margin-top:18px"><button onclick="window.print()" style="padding:12px 24px; font-size:16px; border-radius:12px; background:#1d7a52; color:#fff; border:0; cursor:pointer">🖨️ Print Karein</button> <button onclick="document.body.classList.remove(\'printing\'); document.getElementById(\'printRoot\').innerHTML=\'\'" style="padding:12px 24px; font-size:16px; border-radius:12px; cursor:pointer">Band Karein</button></div>';
+  root.innerHTML = html + '<div class="no-print" style="text-align:center; margin-top:18px"><button onclick="window.print()" style="padding:12px 24px; font-size:16px; border-radius:12px; background:#1d7a52; color:#fff; border:0; cursor:pointer">🖨️ Print</button> <button onclick="document.body.classList.remove(\'printing\'); document.getElementById(\'printRoot\').innerHTML=\'\'" style="padding:12px 24px; font-size:16px; border-radius:12px; cursor:pointer">Close</button></div>';
   document.body.classList.add('printing');
   window.scrollTo({ top:0 });
 }
 function showDoc(html){
-  openSheet('Print Preview', '<div style="margin-bottom:12px"><button class="btn btn-gold btn-block" id="doPrintBtn">🖨️ Print Karein</button></div>' + html);
+  openSheet('Print Preview', '<div style="margin-bottom:12px"><button class="btn btn-gold btn-block" id="doPrintBtn">🖨️ Print</button></div>' + html);
   $('#doPrintBtn').addEventListener('click', ()=> { closeSheet(); printDoc(html); });
 }
 
@@ -842,8 +842,8 @@ function bindView(){
   const attClass = $('#attClass'); if (attClass) attClass.addEventListener('change', e => { F.attClass = e.target.value; render(); });
   const attDate = $('#attDate'); if (attDate) attDate.addEventListener('change', e => { F.attDate = e.target.value || todayISO(); render(); });
   document.querySelectorAll('[data-att]').forEach(b => b.addEventListener('click', ()=> { const [id, st] = b.dataset.att.split('|'); setAtt(id, st); }));
-  const allP = $('#markAllP'); if (allP) allP.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'P'; }); saveDB(); render(); toast('Sab hazir mark ho gaye'); });
-  const allA = $('#markAllA'); if (allA) allA.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'A'; }); saveDB(); render(); toast('Sab ghair hazir mark ho gaye'); });
+  const allP = $('#markAllP'); if (allP) allP.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'P'; }); saveDB(); render(); toast('All marked present'); });
+  const allA = $('#markAllA'); if (allA) allA.addEventListener('click', ()=> { DB.students.filter(s => F.attClass === 'All' || s.className === F.attClass).forEach(s => { DB.attendance[F.attDate] = DB.attendance[F.attDate] || {}; DB.attendance[F.attDate][s.id] = 'A'; }); saveDB(); render(); toast('All marked absent'); });
 
   const fm = $('#feeMonth'); if (fm) fm.addEventListener('change', e => { F.feeMonth = e.target.value; render(); });
   const fs = $('#feeSearch'); if (fs) fs.addEventListener('input', e => { F.feeQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#feeSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
@@ -862,7 +862,7 @@ function bindView(){
     const appNo = 'SUN-2026-' + String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4,'0');
     DB.admissions.unshift({ id:'A' + Date.now().toString().slice(-4), appNo:appNo, studentName:fd.get('studentName').trim(), fatherName:fd.get('fatherName').trim(), gender:fd.get('gender'), classApplied:fd.get('classApplied'), phone:fd.get('phone').trim(), prevSchool:fd.get('prevSchool').trim() || '—', address:fd.get('address').trim(), status:'Pending', date:todayISO() });
     saveDB(); render();
-    toast('Application jama ho gayi — ' + appNo);
+    toast('Application submitted — ' + appNo);
   });
   const admStatus = $('#admStatus'); if (admStatus) admStatus.addEventListener('change', e => { F.admStatus = e.target.value; render(); });
 
@@ -871,7 +871,7 @@ function bindView(){
     e.preventDefault();
     const fd = new FormData(e.target);
     DB.notices.unshift({ id:'N' + Date.now().toString().slice(-4), title:fd.get('title').trim(), body:fd.get('body').trim(), audience:fd.get('audience'), date:todayISO() });
-    saveDB(); render(); toast('Notice lag gaya');
+    saveDB(); render(); toast('Notice posted');
   });
 
   const cs = $('#certStudent'); if (cs) cs.addEventListener('change', e => { certStudentId = e.target.value || null; render(); });
@@ -884,7 +884,7 @@ function bindView(){
 
   const mt = $('#modeToggleBtn'); if (mt) mt.addEventListener('click', toggleMode);
   const tt = $('#themeToggleBtn'); if (tt) tt.addEventListener('click', toggleTheme);
-  const rb = $('#resetBtn'); if (rb) rb.addEventListener('click', ()=> { if (confirm('Demo data reset karein? Tamam tabdeeliyan khatam ho jayein gi.')) resetDB(); });
+  const rb = $('#resetBtn'); if (rb) rb.addEventListener('click', ()=> { if (confirm('Reset demo data? All changes will be removed.')) resetDB(); });
 }
 
 /* ================= INIT ================= */
@@ -892,7 +892,7 @@ function toggleMode(){
   mode = mode === 'Principal' ? 'Teacher' : 'Principal';
   localStorage.setItem('sss-mode', mode);
   render();
-  toast(mode === 'Principal' ? 'Principal mode on — salary nazar aa rahi hai' : 'Teacher mode on — salary chhupi hui hai');
+  toast(mode === 'Principal' ? 'Principal mode on — salary is visible' : 'Teacher mode on — salary is hidden');
 }
 function toggleTheme(){
   const root = document.documentElement;
@@ -908,7 +908,7 @@ function toggleTheme(){
   $('#modeChip').addEventListener('click', toggleMode);
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#sheetBack').addEventListener('click', closeSheet);
-  // Delegation: ye buttons sheet ya result-check output mein baad mein inject hote hain
+  // Delegation: these buttons are injected later into the sheet or result-check output
   document.addEventListener('click', e => {
     const rep = e.target.closest('[data-report]');
     if (rep) { showDoc(reportCardHTML(rep.dataset.id)); return; }
@@ -917,7 +917,7 @@ function toggleTheme(){
     const ap = e.target.closest('[data-approve-adm]');
     if (ap) { approveAdmission(ap.dataset.approveAdm); return; }
     const rj = e.target.closest('[data-reject-adm]');
-    if (rj) { const a = DB.admissions.find(x => x.id === rj.dataset.rejectAdm); if (a) { a.status = 'Rejected'; saveDB(); closeSheet(); render(); toast('Application reject ho gayi'); } return; }
+    if (rj) { const a = DB.admissions.find(x => x.id === rj.dataset.rejectAdm); if (a) { a.status = 'Rejected'; saveDB(); closeSheet(); render(); toast('Application rejected'); } return; }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   render();
