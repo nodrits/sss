@@ -320,7 +320,7 @@ async function doForgotPassword(e){
   const errEl = $('#loginErr');
   const email = String((document.querySelector('#loginForm input[name="email"]') || {}).value || '').trim();
   if (!email) { if (errEl) errEl.textContent = 'Reset email ke liye pehle email likho.'; return; }
-  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://sss-sigma-virid.vercel.app/' });
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://sunriseschools.vercel.app/' });
   if (error) { if (errEl) errEl.textContent = 'Reset email nahi bheji ja saki: ' + error.message; return; }
   if (errEl) { errEl.style.color = 'var(--green-fg, #4ade80)'; errEl.textContent = 'Reset email bhej di — inbox (aur spam) check karo.'; }
   toast('Password reset email sent');
