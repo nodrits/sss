@@ -1,0 +1,77 @@
+# Sunrise School System (lav_sms / Laravel 8) — Render service definition.
+#
+# This file is used by "New -> Web Service -> connect repo -> Render reads
+# render.yaml" (Blueprint) OR as the reference for the manual dashboard steps
+# in RENDER-SERVICE-STEPS.md. Either way the same settings apply.
+#
+# IMPORTANT — migrations: Render does NOT run migrations for this service.
+# There is no buildCommand / preDeployCommand running `php artisan migrate`
+# here on purpose. Migrations + seeding are run from the VM against the
+# Supabase session-mode connection (port 5432). See RENDER-SERVICE-STEPS.md.
+#
+# IMPORTANT — secrets: values marked `sync: false` are NOT stored in this
+# file; Render prompts for them in the dashboard (or they are set as
+# environment variables in the dashboard after creation). Never commit
+# APP_KEY / DB_PASSWORD / mail passwords into this repo.
+#
+# NOTE — free tier: the Free instance spins down after ~15 min of inactivity
+# and cold-starts on the next request (can take ~1 min). That is acceptable
+# for a school admin panel; upgrade to Starter ($7/mo) if it becomes annoying.
+# NOTE — sessions: the app default is file sessions on ephemeral container
+# disk. SESSION_DRIVER=cookie is set below so logins survive container
+# restarts; switch to `database` later (requires the sessions table migration).
+
+services:
+  - type: web
+    name: sunrise-sms
+    runtime: docker
+    region: frankfurt
+    plan: free
+    dockerfilePath: ./Dockerfile
+    # /login, NOT /: "/" is behind the auth middleware and answers 302 to
+    # guests (redirect to /login). /login answers a plain 200 with no auth
+    # and no DB query, so the health check proves PHP + nginx are up.
+    healthCheckPath: /login
+    envVars:
+      - key: APP_NAME
+        value: Sunrise School System
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      # Public domain stays https://sunriseschools.vercel.app/ — the Vercel
+      # project rewrites to this service. The onrender.com URL still works
+      # directly, but it is NOT the canonical APP_URL.
+      - key: APP_URL
+        value: https://sunriseschools.vercel.app
+      - key: APP_KEY
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      # Supabase SESSION-mode pooler (port 5432) — a long-running server does
+      # not need the transaction pooler and session mode supports prepared
+      # statements natively. Copy host/user from Supabase Dashboard -> Connect.
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_DATABASE
+        value: postgres
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: SESSION_DRIVER
+        value: cookie
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: FILESYSTEM_DRIVER
+        value: public
